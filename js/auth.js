@@ -1,4 +1,5 @@
-import { supabase } from './supabase.js?v=scb-query-c51fe82d417d';
+import { publicName, safeAuthName } from './public-name.js?v=scb-writer-33edf10fe39b';
+import { supabase } from './supabase.js?v=scb-writer-33edf10fe39b';
 export let currentUser = null;
 export let currentProfile = null;
 export function setCurrentProfile(profile) {
@@ -61,12 +62,23 @@ export function initAuth() {
 }
 
 export async function fetchProfile(id) {
+  const user = currentUser;
+  const columns = 'id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite';
   try {
-    const { data, error } = await supabase.from('profiles').select('id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite').eq('id', id).maybeSingle();
-    if (error) console.warn('[Auth] profile unavailable:', error.message);
-    return data ?? null;
-  } catch (error) {
-    console.warn('[Auth] profile unavailable:', error.message);
+    let result = await supabase.from('profiles').select(columns).eq('id',id).maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data && user?.id === id && currentUser?.id === id) {
+      // Never replace an Auth-trigger/concurrent custom profile on conflict.
+      result = await supabase.from('profiles').upsert({id,username:safeAuthName(user)},
+        {onConflict:'id',ignoreDuplicates:true}).select(columns).maybeSingle();
+      if (result.error) throw result.error;
+      if (!result.data) result = await supabase.from('profiles').select(columns).eq('id',id).maybeSingle();
+      if (result.error || !result.data) throw new Error('PROFILE_INITIALIZATION_FAILED');
+    }
+    return result.data ?? null;
+  } catch {
+    // Do not echo server values, Auth metadata, or credentials into diagnostics.
+    if (user?.id === id && currentUser?.id === id) showAuthError('已登入，但帳號資料尚未準備完成；請重新整理後再試。若持續失敗，請登出再登入。');
     return null;
   }
 }
@@ -136,26 +148,21 @@ export function getUserDisplayData(user = currentUser, profile = currentProfile)
   const metadata = user?.user_metadata ?? {};
   const issuer = metadata.iss || '';
   const provider = issuer.includes('discord.com') ? 'discord' : issuer.includes('accounts.google.com') ? 'google' : user?.app_metadata?.provider || '';
-  const discordName = metadata.custom_claims?.global_name || metadata.global_name || metadata.full_name || metadata.name || metadata.user_name || metadata.preferred_username || metadata.username;
   return {
     id: user?.id ?? null,
     email: user?.email || metadata.email || '',
     provider,
-    name: profile?.charter_name || profile?.username || (provider === 'discord' ? discordName : metadata.full_name || metadata.name || metadata.user_name || metadata.preferred_username || metadata.username) || metadata.email || user?.email || '使用者',
+    name: publicName(profile, safeAuthName(user)),
     avatar: profile?.avatar_url || getProviderAvatar(user),
   };
 }
 function debugUser(user, event) {
   if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(location.href).hostname)) return;
-  // Only a whitelist of basic identity fields; never log raw user/session objects.
-  const metadata = user.user_metadata ?? {};
-  const safeMetadata = {};
-  for (const key of ['sub', 'provider_id', 'iss', 'email', 'email_verified', 'full_name', 'name', 'username', 'preferred_username', 'global_name', 'avatar_url', 'picture']) {
-    if (['string', 'boolean'].includes(typeof metadata[key])) safeMetadata[key] = metadata[key];
-  }
-  if (typeof metadata.custom_claims?.global_name === 'string') safeMetadata.custom_claims = { global_name: metadata.custom_claims.global_name };
-  console.debug('[Auth] user (safe fields)', { event, ...getUserDisplayData(user, null), user_metadata: safeMetadata });
+  // Public display fields only; raw Auth names themselves may contain Email.
+  const identity = getUserDisplayData(user, null);
+  console.debug('[Auth] user (public fields)', { event, id:identity.id, provider:identity.provider, name:identity.name });
 }
+
 export function updateAllAuthUI() {
   const loggedIn = !!currentUser;
   document.querySelectorAll('[data-auth="guest"]').forEach(el => { el.style.display = loggedIn ? 'none' : ''; });

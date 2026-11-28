@@ -1,22 +1,23 @@
-import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-query-c51fe82d417d';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-query-c51fe82d417d';
-import { createTagEditor } from '../chart-tags.js?v=scb-query-c51fe82d417d';
-import { searchChartTags, getAllTags } from '../api.js?v=scb-query-c51fe82d417d';
+import { publicName, safeAuthName } from '../public-name.js?v=scb-writer-33edf10fe39b';
+import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-writer-33edf10fe39b';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-writer-33edf10fe39b';
+import { createTagEditor } from '../chart-tags.js?v=scb-writer-33edf10fe39b';
+import { searchChartTags, getAllTags } from '../api.js?v=scb-writer-33edf10fe39b';
 // ============================================================
 // js/pages/charter_studio.js — 創作者後台邏輯
 // ============================================================
-import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-query-c51fe82d417d';
+import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-writer-33edf10fe39b';
 import {
   createChart, updateChart, setChartStatus, deleteChart,
   getChartsByUser, getMyChartsForManagement, getChart, setChartTags, updateProfile,
-} from '../api.js?v=scb-query-c51fe82d417d';
+} from '../api.js?v=scb-writer-33edf10fe39b';
 import {
   uploadChartPackage, uploadCoverArt, uploadChartStrip, uploadAvatar,
-} from '../storage.js?v=scb-query-c51fe82d417d';
+} from '../storage.js?v=scb-writer-33edf10fe39b';
 
-import { inspectPackage } from '../package-validation.js?v=scb-query-c51fe82d417d';
-import { renderChartCover } from '../chart-cover.js?v=scb-query-c51fe82d417d';
-import { createMyChartSearch } from '../my-charts-search.js?v=scb-query-c51fe82d417d';
+import { inspectPackage } from '../package-validation.js?v=scb-writer-33edf10fe39b';
+import { renderChartCover } from '../chart-cover.js?v=scb-writer-33edf10fe39b';
+import { createMyChartSearch } from '../my-charts-search.js?v=scb-writer-33edf10fe39b';
 
 let editingChartId = null; // 目前正在編輯的草稿 ID
 let studioOwner = null;
@@ -214,7 +215,7 @@ async function createDraft() {
   const chart = await createChart({
     title:          getVal('songTitle')      || '未命名譜面',
     composer:       getVal('songComposer')   || '未知',
-    charter_name:   getVal('charterName')    || currentProfile?.charter_name || currentProfile?.username,
+    charter_name:   getVal('charterName')    || publicName(currentProfile, safeAuthName(currentUser)),
     difficulty:     getSelectedDiff(),
     ...readDifficultyMetadata(),
     bpm:            parseInt(getVal('songBpm')) || null,

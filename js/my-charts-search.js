@@ -1,4 +1,4 @@
-import { defaultFavoriteFilters, filterFavorites } from './favorites-search.js?v=scb-query-c51fe82d417d';
+import { defaultFavoriteFilters, filterFavorites } from './favorites-search.js?v=scb-writer-33edf10fe39b';
 
 export const defaultMyChartFilters = () => ({ ...defaultFavoriteFilters(), status: '' });
 

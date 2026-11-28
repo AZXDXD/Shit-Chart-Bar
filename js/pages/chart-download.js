@@ -1,6 +1,6 @@
 // Use the existing detail-page download button and authoritative chart id.
-import { initAuth } from '../auth.js?v=scb-query-c51fe82d417d';
-import { downloadChart } from '../storage.js?v=scb-query-c51fe82d417d';
+import { initAuth } from '../auth.js?v=scb-writer-33edf10fe39b';
+import { downloadChart } from '../storage.js?v=scb-writer-33edf10fe39b';
 
 const button = document.getElementById('packageDownloadBtn');
 button?.addEventListener('click', async () => {

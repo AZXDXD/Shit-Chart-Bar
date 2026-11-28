@@ -1,9 +1,10 @@
+import { safeAuthName, validatePublicName } from './public-name.js?v=scb-writer-33edf10fe39b';
 // ============================================================
 // js/api.js — 所有資料庫操作 API
 // ============================================================
-import { supabase, getStorageUrl } from './supabase.js?v=scb-query-c51fe82d417d';
-import { currentUser, setCurrentProfile } from './auth.js?v=scb-query-c51fe82d417d';
-import { normalizeTags } from './chart-tags.js?v=scb-query-c51fe82d417d';
+import { supabase, getStorageUrl } from './supabase.js?v=scb-writer-33edf10fe39b';
+import { currentUser, setCurrentProfile } from './auth.js?v=scb-writer-33edf10fe39b';
+import { normalizeTags } from './chart-tags.js?v=scb-writer-33edf10fe39b';
 
 // ╔══════════════════════════════════════════════════════════╗
 // ║  CHARTS                                                  ║
@@ -141,6 +142,7 @@ export async function getMyChartsForManagement() {
 
 /** 建立新譜面（草稿）。 */
 export async function createChart(metadata) {
+  validatePublicName(metadata.charter_name, currentUser);
   if (!currentUser) throw new Error('請先登入');
   const { data, error } = await supabase
     .from('charts')
@@ -155,6 +157,7 @@ export async function createChart(metadata) {
  * 更新譜面資訊
  */
 export async function updateChart(chartId, updates) {
+  if ('charter_name' in updates) validatePublicName(updates.charter_name, currentUser);
   if ('status' in updates) throw new Error('請使用發布或下架操作變更狀態');
   return writeChart(chartId, updates);
 }
@@ -439,16 +442,26 @@ export async function recordDownload(chartId) {
 
 export async function updateProfile(updates) {
   if (!currentUser) throw new Error('請先登入');
-  if ('id' in updates) throw new Error('不可變更使用者');
-  const { data, error } = await supabase
-    .from('profiles')
-    .upsert({ username: currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email || '使用者', ...updates, id: currentUser.id })
-    .eq('id', currentUser.id)
-    .select('id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite')
-    .single();
-  if (error) throw error;
-  setCurrentProfile(data);
-  return data;
+  const user = currentUser, owner = user.id;
+  const allowed = ['username','charter_name','avatar_url','bio','yt_channel','twitter_handle','discord_invite'];
+  if (!updates || Object.keys(updates).some(field => !allowed.includes(field))) throw new Error('不支援的帳號資料欄位');
+  for (const field of ['username','charter_name']) if (field in updates) validatePublicName(updates[field], user);
+  const columns = 'id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite';
+  const existing = await supabase.from('profiles').select(columns).eq('id',owner).maybeSingle();
+  if (existing.error) throw new Error('無法讀取帳號資料，未儲存任何變更');
+  if (currentUser?.id !== owner) throw new Error('登入狀態已改變，請重試');
+  if (existing.data && Object.keys(updates).length === 0) return existing.data;
+  let result;
+  if (!existing.data) {
+    result = await supabase.from('profiles').upsert({username:safeAuthName(user),...updates,id:owner},
+      {onConflict:'id',ignoreDuplicates:true}).select(columns).maybeSingle();
+    if (result.error) throw new Error('帳號初始化失敗，請重新整理後重試');
+    if (!result.data && Object.keys(updates).length === 0) result = await supabase.from('profiles').select(columns).eq('id',owner).maybeSingle();
+  }
+  if ((existing.data || !result?.data) && Object.keys(updates).length) result = await supabase.from('profiles').update(updates).eq('id',owner).select(columns).single();
+  if (result.error || !result.data) throw new Error('帳號資料儲存失敗；公開名稱不可使用 Email 或私人識別值，請檢查後重試');
+  if (currentUser?.id===owner) setCurrentProfile(result.data);
+  return result.data;
 }
 
 export async function getPublicProfile(userId) {
