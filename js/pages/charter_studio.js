@@ -1,22 +1,22 @@
-import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js';
-import { renderChartMediaStatus } from '../chart-media-status.js';
-import { createTagEditor } from '../chart-tags.js';
-import { searchChartTags, getAllTags } from '../api.js';
+import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-query-c51fe82d417d';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-query-c51fe82d417d';
+import { createTagEditor } from '../chart-tags.js?v=scb-query-c51fe82d417d';
+import { searchChartTags, getAllTags } from '../api.js?v=scb-query-c51fe82d417d';
 // ============================================================
 // js/pages/charter_studio.js — 創作者後台邏輯
 // ============================================================
-import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js';
+import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-query-c51fe82d417d';
 import {
   createChart, updateChart, setChartStatus, deleteChart,
   getChartsByUser, getMyChartsForManagement, getChart, setChartTags, updateProfile,
-} from '../api.js';
+} from '../api.js?v=scb-query-c51fe82d417d';
 import {
   uploadChartPackage, uploadCoverArt, uploadChartStrip, uploadAvatar,
-} from '../storage.js';
+} from '../storage.js?v=scb-query-c51fe82d417d';
 
-import { inspectPackage } from '../package-validation.js';
-import { renderChartCover } from '../chart-cover.js';
-import { createMyChartSearch } from '../my-charts-search.js';
+import { inspectPackage } from '../package-validation.js?v=scb-query-c51fe82d417d';
+import { renderChartCover } from '../chart-cover.js?v=scb-query-c51fe82d417d';
+import { createMyChartSearch } from '../my-charts-search.js?v=scb-query-c51fe82d417d';
 
 let editingChartId = null; // 目前正在編輯的草稿 ID
 let studioOwner = null;

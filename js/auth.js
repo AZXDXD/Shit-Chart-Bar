@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js';
+import { supabase } from './supabase.js?v=scb-query-c51fe82d417d';
 export let currentUser = null;
 export let currentProfile = null;
 export function setCurrentProfile(profile) {
@@ -62,7 +62,7 @@ export function initAuth() {
 
 export async function fetchProfile(id) {
   try {
-    const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('profiles').select('id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite').eq('id', id).maybeSingle();
     if (error) console.warn('[Auth] profile unavailable:', error.message);
     return data ?? null;
   } catch (error) {

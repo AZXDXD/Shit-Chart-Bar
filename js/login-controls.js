@@ -14,7 +14,7 @@
     let timer;
     try {
       const auth = await Promise.race([
-        import('./auth.js'),
+        import('./auth.js?v=scb-query-c51fe82d417d'),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(new Error('登入模組載入逾時，請檢查 js/auth.js、js/supabase.js 與 esm.sh 是否成功載入，再重新整理。')), 12000);
         }),

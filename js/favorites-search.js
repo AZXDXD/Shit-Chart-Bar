@@ -1,4 +1,4 @@
-import { hasChartVideo } from './chart-media-status.js';
+import { hasChartVideo } from './chart-media-status.js?v=scb-query-c51fe82d417d';
 
 export const defaultFavoriteFilters = () => ({ query: '', difficulties: [], minRating: null, maxRating: null, weStarLevel: null, strip: '', video: '', sortBy: 'newest' });
 

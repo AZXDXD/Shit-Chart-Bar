@@ -1,9 +1,9 @@
 // ============================================================
 // js/api.js — 所有資料庫操作 API
 // ============================================================
-import { supabase, getStorageUrl } from './supabase.js';
-import { currentUser, setCurrentProfile } from './auth.js';
-import { normalizeTags } from './chart-tags.js';
+import { supabase, getStorageUrl } from './supabase.js?v=scb-query-c51fe82d417d';
+import { currentUser, setCurrentProfile } from './auth.js?v=scb-query-c51fe82d417d';
+import { normalizeTags } from './chart-tags.js?v=scb-query-c51fe82d417d';
 
 // ╔══════════════════════════════════════════════════════════╗
 // ║  CHARTS                                                  ║
@@ -444,7 +444,7 @@ export async function updateProfile(updates) {
     .from('profiles')
     .upsert({ username: currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || currentUser.email || '使用者', ...updates, id: currentUser.id })
     .eq('id', currentUser.id)
-    .select()
+    .select('id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite')
     .single();
   if (error) throw error;
   setCurrentProfile(data);

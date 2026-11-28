@@ -1,13 +1,13 @@
-import { chartLevel, renderWeAttribute } from '../chart-metadata.js';
-import { renderChartMediaStatus } from '../chart-media-status.js';
+import { chartLevel, renderWeAttribute } from '../chart-metadata.js?v=scb-query-c51fe82d417d';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-query-c51fe82d417d';
 // ============================================================
 // js/pages/index.js — 首頁邏輯（接入真實後端）
 // ============================================================
-import { initAuth, currentUser } from '../auth.js';
-import { searchCharts, getAllTags, getAllMyFavorites, removeMyFavorite } from '../api.js';
-import { defaultFavoriteFilters, filterFavorites } from '../favorites-search.js';
-import { supabase } from '../supabase.js';
-import { renderChartCover, escapeHtml } from '../chart-cover.js';
+import { initAuth, currentUser } from '../auth.js?v=scb-query-c51fe82d417d';
+import { searchCharts, getAllTags, getAllMyFavorites, removeMyFavorite } from '../api.js?v=scb-query-c51fe82d417d';
+import { defaultFavoriteFilters, filterFavorites } from '../favorites-search.js?v=scb-query-c51fe82d417d';
+import { supabase } from '../supabase.js?v=scb-query-c51fe82d417d';
+import { renderChartCover, escapeHtml } from '../chart-cover.js?v=scb-query-c51fe82d417d';
 
 // ── 狀態 ─────────────────────────────────────────────────────
 let currentPage   = 0;
