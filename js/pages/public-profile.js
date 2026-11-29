@@ -1,7 +1,7 @@
-import { supabase, getStorageUrl } from '../supabase.js?v=scb-ui-a1914d606b8d';
-import { safeSocialUrl, publicName } from '../public-profile-utils.js?v=scb-ui-a1914d606b8d';
-import { getAllTags } from '../api.js?v=scb-ui-a1914d606b8d';
-import { createChartSearch, defaultChartFilters, playerQueryParams, renderChartCard, bindChartGrid, emptyChartMessage } from '../chart-search.js?v=scb-ui-a1914d606b8d';
+import { supabase, getStorageUrl } from '../supabase.js?v=scb-ui-cf006dfd6295';
+import { safeSocialUrl, publicName } from '../public-profile-utils.js?v=scb-ui-cf006dfd6295';
+import { getAllTags } from '../api.js?v=scb-ui-cf006dfd6295';
+import { createChartSearch, defaultChartFilters, playerQueryParams, renderChartCard, bindChartGrid, emptyChartMessage } from '../chart-search.js?v=scb-ui-cf006dfd6295';
 const $=id=>document.getElementById(id),id=new URLSearchParams(location.search).get('id');
 const socialFields=['yt_channel','discord_invite','github_url','twitter_handle','website_url'];
 let collection='posts',offset=0,total=0,revision=0,loading=false;

@@ -1,14 +1,26 @@
 // ============================================================
 // js/api.js — 所有資料庫操作 API
 // ============================================================
-import { supabase, getStorageUrl } from './supabase.js?v=scb-ui-a1914d606b8d';
-import { currentUser, setCurrentProfile } from './auth.js?v=scb-ui-a1914d606b8d';
-import { normalizeTags } from './chart-tags.js?v=scb-ui-a1914d606b8d';
-import { safeAuthName, validatePublicName } from './public-name.js?v=scb-ui-a1914d606b8d';
+import { supabase, getStorageUrl } from './supabase.js?v=scb-ui-cf006dfd6295';
+import { currentUser, setCurrentProfile } from './auth.js?v=scb-ui-cf006dfd6295';
+import { normalizeTags } from './chart-tags.js?v=scb-ui-cf006dfd6295';
+import { safeAuthName, validatePublicName } from './public-name.js?v=scb-ui-cf006dfd6295';
 
 // ╔══════════════════════════════════════════════════════════╗
 // ║  CHARTS                                                  ║
 // ╚══════════════════════════════════════════════════════════╝
+
+/** Canonical published aggregates only; never reads private favorite ledgers. */
+export async function enrichPublicStatistics(rows) {
+  const ids=[...new Set(rows.filter(c=>c.status===undefined||c.status==='published').map(c=>c.id))];
+  const byId=new Map();
+  for(let offset=0;offset<ids.length;offset+=100){
+    const {data,error}=await supabase.rpc('public_chart_statistics',{chart_ids:ids.slice(offset,offset+100)});
+    if(error) throw new Error('公開統計暫時無法載入，請稍後重試');
+    for(const stats of data) byId.set(stats.id,stats);
+  }
+  return rows.map(row=>({...row,...byId.get(row.id)}));
+}
 
 /**
  * 搜尋 / 列表譜面（呼叫 search_charts RPC）
@@ -61,7 +73,7 @@ export async function searchCharts({
     const byId = new Map(media.map(row => [row.id, row]));
     for (const row of missingMedia) Object.assign(row, {strip_path:null, youtube_url:null}, byId.get(row.id));
   }
-  const charts = rows.map(enrichChart);
+  const charts = (await enrichPublicStatistics(rows)).map(enrichChart);
   if (!multi) return charts;
   // Preserve the existing array API while retaining metadata on an empty page.
   Object.defineProperty(charts, 'totalCount', {value: Number(data.total_count)});
@@ -353,7 +365,7 @@ export async function getMyFavorites({ limit = 20, page = 0, includeIdentity = f
     .order('chart_id', { ascending: true })
     .range(page * limit, (page + 1) * limit - 1);
   if (error) throw error;
-  return data.filter(f => f.charts).map(f => ({ ...enrichChart(f.charts), favorite_created_at: f.created_at }));
+  return enrichPublicStatistics(data.filter(f => f.charts).map(f => ({ ...enrichChart(f.charts), favorite_created_at: f.created_at })));
 }
 
 export async function getAllMyFavorites() {

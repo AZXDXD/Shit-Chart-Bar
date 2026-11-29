@@ -1,9 +1,9 @@
 // ============================================================
 // js/storage.js — Supabase Storage 檔案上傳 / 下載
 // ============================================================
-import { supabase, getStorageUrl } from './supabase.js?v=scb-ui-a1914d606b8d';
-import { currentUser } from './auth.js?v=scb-ui-a1914d606b8d';
-import { validContent } from './package-validation.js?v=scb-ui-a1914d606b8d';
+import { supabase, getStorageUrl } from './supabase.js?v=scb-ui-cf006dfd6295';
+import { currentUser } from './auth.js?v=scb-ui-cf006dfd6295';
+import { validContent } from './package-validation.js?v=scb-ui-cf006dfd6295';
 
 // ── 上傳進度回呼型別 ─────────────────────────────────────────
 // onProgress(percent: 0~100)
@@ -163,7 +163,7 @@ export async function getChartDownload(chartOrId) {
 export async function downloadChart(chartOrId) {
   const { chart, url } = await getChartDownload(chartOrId);
   triggerDownload(url, `${chart.title} [${chart.difficulty} ${chart.rating}].zip`);
-  const { recordDownload } = await import('./api.js?v=scb-ui-a1914d606b8d');
+  const { recordDownload } = await import('./api.js?v=scb-ui-cf006dfd6295');
   const downloadCount = await recordDownload(chart.id).catch(error => {
     console.warn('Download statistics:', error.message);
     window.dispatchEvent(new CustomEvent('chartDownloadStatsFailed'));

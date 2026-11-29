@@ -1,5 +1,5 @@
-import { hasChartVideo } from './chart-media-status.js?v=scb-ui-a1914d606b8d';
-import { publicName } from './public-name.js?v=scb-ui-a1914d606b8d';
+import { hasChartVideo } from './chart-media-status.js?v=scb-ui-cf006dfd6295';
+import { publicName } from './public-name.js?v=scb-ui-cf006dfd6295';
 
 export const defaultFavoriteFilters = () => ({ query: '', difficulties: [], minRating: null, maxRating: null, weStarLevel: null, strip: '', video: '', sortBy: 'newest' });
 

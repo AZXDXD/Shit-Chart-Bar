@@ -1,24 +1,24 @@
-import { safeSocialUrl } from '../public-profile-utils.js?v=scb-ui-a1914d606b8d';
-import { publicName, safeAuthName } from '../public-name.js?v=scb-ui-a1914d606b8d';
-import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-ui-a1914d606b8d';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-ui-a1914d606b8d';
-import { createTagEditor } from '../chart-tags.js?v=scb-ui-a1914d606b8d';
-import { searchChartTags, getAllTags } from '../api.js?v=scb-ui-a1914d606b8d';
+import { safeSocialUrl } from '../public-profile-utils.js?v=scb-ui-cf006dfd6295';
+import { publicName, safeAuthName } from '../public-name.js?v=scb-ui-cf006dfd6295';
+import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-ui-cf006dfd6295';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-ui-cf006dfd6295';
+import { createTagEditor } from '../chart-tags.js?v=scb-ui-cf006dfd6295';
+import { searchChartTags, getAllTags } from '../api.js?v=scb-ui-cf006dfd6295';
 // ============================================================
 // js/pages/charter_studio.js — 創作者後台邏輯
 // ============================================================
-import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-ui-a1914d606b8d';
+import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-ui-cf006dfd6295';
 import {
   createChart, updateChart, setChartStatus, deleteChart,
   getChartsByUser, getMyChartsForManagement, getChart, setChartTags, updateProfile, getAccountProfile,
-} from '../api.js?v=scb-ui-a1914d606b8d';
+} from '../api.js?v=scb-ui-cf006dfd6295';
 import {
   uploadChartPackage, uploadCoverArt, uploadChartStrip, uploadAvatar,
-} from '../storage.js?v=scb-ui-a1914d606b8d';
+} from '../storage.js?v=scb-ui-cf006dfd6295';
 
-import { inspectPackage } from '../package-validation.js?v=scb-ui-a1914d606b8d';
-import { renderChartCover } from '../chart-cover.js?v=scb-ui-a1914d606b8d';
-import { createMyChartSearch } from '../my-charts-search.js?v=scb-ui-a1914d606b8d';
+import { inspectPackage } from '../package-validation.js?v=scb-ui-cf006dfd6295';
+import { renderChartCover } from '../chart-cover.js?v=scb-ui-cf006dfd6295';
+import { createMyChartSearch } from '../my-charts-search.js?v=scb-ui-cf006dfd6295';
 
 let editingChartId = null; // 目前正在編輯的草稿 ID
 let studioOwner = null;

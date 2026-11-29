@@ -1,5 +1,5 @@
-import { supabase } from './supabase.js?v=scb-ui-a1914d606b8d';
-import { publicName, safeAuthName } from './public-name.js?v=scb-ui-a1914d606b8d';
+import { supabase } from './supabase.js?v=scb-ui-cf006dfd6295';
+import { publicName, safeAuthName } from './public-name.js?v=scb-ui-cf006dfd6295';
 export let currentUser = null;
 export let currentProfile = null;
 export function setCurrentProfile(profile) {
