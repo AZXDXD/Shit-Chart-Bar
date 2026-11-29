@@ -1,10 +1,10 @@
-import { safeAuthName, validatePublicName } from './public-name.js?v=scb-writer-33edf10fe39b';
 // ============================================================
 // js/api.js — 所有資料庫操作 API
 // ============================================================
-import { supabase, getStorageUrl } from './supabase.js?v=scb-writer-33edf10fe39b';
-import { currentUser, setCurrentProfile } from './auth.js?v=scb-writer-33edf10fe39b';
-import { normalizeTags } from './chart-tags.js?v=scb-writer-33edf10fe39b';
+import { supabase, getStorageUrl } from './supabase.js?v=scb-player-59d6cd5804d5';
+import { currentUser, setCurrentProfile } from './auth.js?v=scb-player-59d6cd5804d5';
+import { normalizeTags } from './chart-tags.js?v=scb-player-59d6cd5804d5';
+import { safeAuthName, validatePublicName } from './public-name.js?v=scb-player-59d6cd5804d5';
 
 // ╔══════════════════════════════════════════════════════════╗
 // ║  CHARTS                                                  ║

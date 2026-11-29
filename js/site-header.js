@@ -8,6 +8,7 @@
     <a href="index.html">探索譜面</a>
     <button type="button" data-auth="guest" data-menu-action="login">登入帳號</button>
     <a data-auth="user" style="display:none" href="index.html#favorites">已收藏譜面</a>
+    <a data-auth="user" data-user-profile-link style="display:none" href="profile.html">我的個人主頁</a>
     <a data-auth="user" style="display:none" href="charter_studio.html#manage">我的譜面</a>
     <a data-auth="user" style="display:none" href="charter_studio.html#profile">帳號資料</a>
     <button type="button" data-auth="user" style="display:none" data-menu-action="logout">登出</button>

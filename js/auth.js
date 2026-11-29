@@ -1,5 +1,5 @@
-import { publicName, safeAuthName } from './public-name.js?v=scb-writer-33edf10fe39b';
-import { supabase } from './supabase.js?v=scb-writer-33edf10fe39b';
+import { supabase } from './supabase.js?v=scb-player-59d6cd5804d5';
+import { publicName, safeAuthName } from './public-name.js?v=scb-player-59d6cd5804d5';
 export let currentUser = null;
 export let currentProfile = null;
 export function setCurrentProfile(profile) {
@@ -162,9 +162,9 @@ function debugUser(user, event) {
   const identity = getUserDisplayData(user, null);
   console.debug('[Auth] user (public fields)', { event, id:identity.id, provider:identity.provider, name:identity.name });
 }
-
 export function updateAllAuthUI() {
   const loggedIn = !!currentUser;
+  document.querySelectorAll('[data-user-profile-link]').forEach(el => { el.href = loggedIn ? `profile.html?id=${encodeURIComponent(currentUser.id)}` : 'profile.html'; });
   document.querySelectorAll('[data-auth="guest"]').forEach(el => { el.style.display = loggedIn ? 'none' : ''; });
   document.querySelectorAll('[data-auth="user"]').forEach(el => { el.style.display = loggedIn ? (el.tagName === 'SPAN' ? 'inline-flex' : '') : 'none'; });
   const { name, avatar, email, provider } = getUserDisplayData();

@@ -1,4 +1,5 @@
-import { defaultFavoriteFilters, filterFavorites } from './favorites-search.js?v=scb-writer-33edf10fe39b';
+import { defaultFavoriteFilters, filterFavorites } from './favorites-search.js?v=scb-player-59d6cd5804d5';
+import { publicName } from './public-name.js?v=scb-player-59d6cd5804d5';
 
 export const defaultMyChartFilters = () => ({ ...defaultFavoriteFilters(), status: '' });
 
@@ -7,7 +8,7 @@ export function filterMyCharts(charts, filters) {
   return filterFavorites(charts, { ...filters, query: '' }).filter(chart => {
     if (filters.status === 'published' && chart.status !== 'published') return false;
     if (filters.status === 'unpublished' && chart.status === 'published') return false;
-    const texts = [chart.title, chart.charter_name, ...(chart.chart_tags || []).map(row => row.tags?.name)];
+    const texts = [chart.title, publicName(chart), ...(chart.chart_tags || []).map(row => row.tags?.name)];
     return !query || texts.some(text => String(text || '').toLocaleLowerCase().includes(query));
   }).sort((a,b) => {
     const tie = String(a.id).localeCompare(String(b.id));

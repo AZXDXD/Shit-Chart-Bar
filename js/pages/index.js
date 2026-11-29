@@ -1,13 +1,14 @@
-import { chartLevel, renderWeAttribute } from '../chart-metadata.js?v=scb-writer-33edf10fe39b';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-writer-33edf10fe39b';
+import { publicName } from '../public-profile-utils.js?v=scb-player-59d6cd5804d5';
+import { chartLevel, renderWeAttribute } from '../chart-metadata.js?v=scb-player-59d6cd5804d5';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-player-59d6cd5804d5';
 // ============================================================
 // js/pages/index.js — 首頁邏輯（接入真實後端）
 // ============================================================
-import { initAuth, currentUser } from '../auth.js?v=scb-writer-33edf10fe39b';
-import { searchCharts, getAllTags, getAllMyFavorites, removeMyFavorite } from '../api.js?v=scb-writer-33edf10fe39b';
-import { defaultFavoriteFilters, filterFavorites } from '../favorites-search.js?v=scb-writer-33edf10fe39b';
-import { supabase } from '../supabase.js?v=scb-writer-33edf10fe39b';
-import { renderChartCover, escapeHtml } from '../chart-cover.js?v=scb-writer-33edf10fe39b';
+import { initAuth, currentUser } from '../auth.js?v=scb-player-59d6cd5804d5';
+import { searchCharts, getAllTags, getAllMyFavorites, removeMyFavorite } from '../api.js?v=scb-player-59d6cd5804d5';
+import { defaultFavoriteFilters, filterFavorites } from '../favorites-search.js?v=scb-player-59d6cd5804d5';
+import { supabase } from '../supabase.js?v=scb-player-59d6cd5804d5';
+import { renderChartCover, escapeHtml } from '../chart-cover.js?v=scb-player-59d6cd5804d5';
 
 // ── 狀態 ─────────────────────────────────────────────────────
 let currentPage   = 0;
@@ -213,7 +214,7 @@ function renderCard(chart) {
     EXPERT:'diff-expert', WORLDS_END:'diff-we',
   };
   const coverUrl = `<div class="card-cover-img">${renderChartCover(chart)}</div>`;
-  chart = { ...chart, title: escapeHtml(chart.title), composer: escapeHtml(chart.composer), charter_name: escapeHtml(chart.charter_name) };
+  chart = { ...chart, title: escapeHtml(chart.title), composer: escapeHtml(chart.composer), charter_name: escapeHtml(publicName(chart)) };
 
   const stars = '★'.repeat(Math.round(chart.avg_rating || 0)) +
                 '☆'.repeat(5 - Math.round(chart.avg_rating || 0));
@@ -234,7 +235,7 @@ function renderCard(chart) {
         ${favoritesMode ? `<button type="button" class="btn-load-more" data-remove-favorite="${chart.id}" style="padding:6px 10px;margin-bottom:8px">取消收藏</button>` : ''}
         <div class="card-title">${chart.title}</div>
         <div class="card-composer">${chart.composer}</div>
-        <div class="card-designer">Chart by <span>${chart.charter_name}</span></div>
+        <div class="card-designer">Chart by ${chart.user_id ? `<a href="profile.html?id=${encodeURIComponent(chart.user_id)}" onclick="event.stopPropagation()">${chart.charter_name}</a>` : `<span>${chart.charter_name}</span>`}</div>
         <div class="card-footer">
           <div class="card-rating">
             <span class="stars-sm" style="color:#ffd700;">${stars.charAt(0)}</span>
@@ -376,7 +377,7 @@ async function loadFeatured() {
         <div class="carousel-content"><div class="carousel-info">
           <div class="carousel-badge">最新發布</div>
           <div class="carousel-title">${escapeHtml(chart.title)}</div>
-          <div class="carousel-meta">${escapeHtml(chart.composer)} · Chart by ${escapeHtml(chart.charter_name)}</div>
+          <div class="carousel-meta">${escapeHtml(chart.composer)} · Chart by ${escapeHtml(publicName(chart))}</div>
           <div class="carousel-details"><span class="difficulty-badge ${{BASIC:'diff-basic',ADVANCED:'diff-advanced',EXPERT:'diff-expert',MASTER:'diff-master',ULTIMA:'diff-ultima',WORLDS_END:'diff-we'}[chart.difficulty] || ''}">${escapeHtml(chart.difficulty === 'WORLDS_END' ? "WORLD'S END" : chart.difficulty)} ${escapeHtml(chartLevel(chart))}</span><span class="carousel-rating">★ ${Number(chart.avg_rating || 0).toFixed(1)} (${Number(chart.review_count || 0)})</span></div>
           <div class="carousel-tags">${tags}${extraTags>0?`<span class="carousel-tag">+${extraTags}</span>`:''}</div>
         </div><div class="carousel-actions"><a class="btn-viewer" href="${detailUrl}">查看譜面詳情</a></div></div>

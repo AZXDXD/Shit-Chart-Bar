@@ -1,16 +1,17 @@
-import { chartLevel, isWorldsEnd } from '../chart-metadata.js?v=scb-writer-33edf10fe39b';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-writer-33edf10fe39b';
-import { supabase } from '../supabase.js?v=scb-writer-33edf10fe39b';
-import { initAuth, currentUser, openLoginModal } from '../auth.js?v=scb-writer-33edf10fe39b';
-import { getStripViewer } from '../chart-strip-viewer.js?v=scb-writer-33edf10fe39b';
+import { publicName } from '../public-profile-utils.js?v=scb-player-59d6cd5804d5';
+import { chartLevel, isWorldsEnd } from '../chart-metadata.js?v=scb-player-59d6cd5804d5';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-player-59d6cd5804d5';
+import { supabase } from '../supabase.js?v=scb-player-59d6cd5804d5';
+import { initAuth, currentUser, openLoginModal } from '../auth.js?v=scb-player-59d6cd5804d5';
+import { getStripViewer } from '../chart-strip-viewer.js?v=scb-player-59d6cd5804d5';
 import { getChart, getReviews, isFavorited, toggleFavorite, upsertReview,
-  submitCommunityRating, toggleReviewReaction, getReviewReactions, searchCharts } from '../api.js?v=scb-writer-33edf10fe39b';
+  submitCommunityRating, toggleReviewReaction, getReviewReactions, searchCharts } from '../api.js?v=scb-player-59d6cd5804d5';
 
 const id = new URLSearchParams(location.search).get('id');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const el = name => document.getElementById(name);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nameOf = profile => profile?.charter_name || profile?.username || '使用者';
+const nameOf = profile => publicName(profile);
 const date = value => value ? new Date(value).toLocaleString('zh-TW') : '未提供';
 function reportDetailError(stage, error) {
   // Keep diagnostics useful without logging sessions, headers or signed URLs.
@@ -53,7 +54,7 @@ function renderChart() {
   el('chartTitle').textContent = chart.title;
   document.title = `${chart.title} — 大份吧`;
   el('category').textContent = chart.music_category || '未分類';
-  el('creators').innerHTML = `🎵 作曲家：${esc(chart.composer)}　|　🎼 譜面師：<a class="creator-link" href="#charter">${esc(profile?.charter_name || profile?.username || chart.charter_name || '未提供')}</a>`;
+  el('creators').innerHTML = `🎵 作曲家：${esc(chart.composer)}　|　🎼 譜面師：<a class="creator-link" href="profile.html?id=${encodeURIComponent(chart.user_id)}">${esc(publicName(profile?.charter_name || profile?.username ? profile : chart))}</a>`;
   const diffClass = {BASIC:'diff-basic',ADVANCED:'diff-advanced',MASTER:'diff-master',EXPERT:'diff-expert',ULTIMA:'diff-ultima',WORLDS_END:'diff-we'}[chart.difficulty] || '';
   el('metadata').innerHTML = `<span class="diff-badge ${diffClass}">${esc(chart.difficulty === 'WORLDS_END' ? "WORLD'S END" : chart.difficulty)} ${esc(chartLevel(chart))}</span>${isWorldsEnd(chart) ? `<span class="meta-pill">WE Attribute：${esc(chart.we_attribute || '待補')}</span>` : ''}<span class="meta-pill">BPM ${esc(chart.bpm ?? '未提供')}</span><span class="meta-pill">${esc({published:'已發布',draft:'草稿',unpublished:'已下架'}[chart.status] || chart.status)}</span>`;
   el('chartStats').innerHTML = [['⬇️ 下載',chart.download_count ?? 0],['👁️ 瀏覽',chart.view_count ?? 0],['建立',date(chart.created_at)],['發布',chart.published_at ? date(chart.published_at) : '尚未發布'],['更新',date(chart.updated_at)]].map(([label,value])=>`<div class="hero-stat">${label} <strong>${esc(value)}</strong></div>`).join('');
@@ -64,8 +65,11 @@ function renderChart() {
   el('creatorConstantRow').hidden = isWorldsEnd(chart);
   el('communityConstantCard').hidden = isWorldsEnd(chart);
   el('communityConstantHeading').hidden = isWorldsEnd(chart);
-  el('creatorName').textContent = profile?.charter_name || profile?.username || chart.charter_name || '未提供';
+  el('creatorName').textContent = publicName(profile?.charter_name || profile?.username ? profile : chart);
   el('creatorAvatar').innerHTML = avatar(profile);
+  const profileUrl = `profile.html?id=${encodeURIComponent(chart.user_id)}`;
+  el('creatorName').innerHTML = `<a href="${profileUrl}">${esc(publicName(profile?.charter_name || profile?.username ? profile : chart))}</a>`;
+  el('creatorAvatar').innerHTML = `<a href="${profileUrl}" aria-label="玩家個人主頁">${avatar(profile)}</a>`;
   el('creatorVerified').hidden = !profile?.is_verified;
   el('creatorBio').textContent = profile?.bio || '尚未提供創作者介紹';
   el('creatorLinks').replaceChildren();
@@ -154,6 +158,12 @@ async function loadReviews(reset=true) {
   for(const review of reviews) {
     const card=document.createElement('div'); card.className='review-card';
     card.innerHTML=`<div class="review-meta"><div class="reviewer-avatar">${avatar(review.profiles)}</div><div><div class="reviewer-name">${esc(nameOf(review.profiles))} <span class="review-stars">${'★'.repeat(review.rating)}${'☆'.repeat(5-review.rating)}</span></div><div class="review-date">${esc(date(review.created_at))}</div></div></div><div class="review-text">${esc(review.body || '')}</div><div class="review-helpful"><button type="button" class="helpful-btn" data-reaction="like">👍 —</button><button type="button" class="helpful-btn" data-reaction="dislike">👎 —</button></div>`;
+    for (const selector of ['.reviewer-avatar','.reviewer-name']) {
+      const node=card.querySelector(selector), link=document.createElement('a');
+      link.href=`profile.html?id=${encodeURIComponent(review.user_id)}`;
+      if(selector==='.reviewer-name'){link.textContent=nameOf(review.profiles);node.firstChild.replaceWith(link);}
+      else {while(node.firstChild)link.append(node.firstChild);node.append(link);}
+    }
     const buttons=[...card.querySelectorAll('[data-reaction]')];
     const render=state=>buttons.forEach(button=>{
       const reaction=button.dataset.reaction;
@@ -194,7 +204,7 @@ async function loadTags() {
 }
 async function loadRelated() {
   const charts=await searchCharts({limit:5});
-  el('relatedCharts').innerHTML=charts.filter(row=>row.id!==id).slice(0,4).map(row=>`<a class="rel-card" href="chart_detail.html?id=${encodeURIComponent(row.id)}" style="color:inherit;text-decoration:none"><div class="rel-cover">${row.cover_url?`<img src="${esc(row.cover_url)}" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">`:'🎵'}${renderChartMediaStatus(row)}</div><div class="rel-body"><div class="rel-title">${esc(row.title)}</div><div class="rel-designer">${esc(row.charter_name)}</div><div class="rel-foot">${esc(row.difficulty === 'WORLDS_END' ? "WORLD'S END" : row.difficulty)} ${esc(chartLevel(row))}</div></div></a>`).join('') || '目前沒有其他公開譜面';
+  el('relatedCharts').innerHTML=charts.filter(row=>row.id!==id).slice(0,4).map(row=>`<a class="rel-card" href="chart_detail.html?id=${encodeURIComponent(row.id)}" style="color:inherit;text-decoration:none"><div class="rel-cover">${row.cover_url?`<img src="${esc(row.cover_url)}" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">`:'🎵'}${renderChartMediaStatus(row)}</div><div class="rel-body"><div class="rel-title">${esc(row.title)}</div><div class="rel-designer">${esc(publicName(row))}</div><div class="rel-foot">${esc(row.difficulty === 'WORLDS_END' ? "WORLD'S END" : row.difficulty)} ${esc(chartLevel(row))}</div></div></a>`).join('') || '目前沒有其他公開譜面';
 }
 el('favBtn').onclick=()=>{if(loginRequired())return;action(el('favBtn'),async()=>{const favorite=await toggleFavorite(id);el('favBtn').classList.toggle('active',favorite);el('favBtn').setAttribute('aria-pressed',String(favorite));el('favText').textContent=favorite?'已收藏':'收藏譜面';message(favorite?'已收藏':'已取消收藏');});};
 el('communitySubmit').onclick=()=>{if(loginRequired())return;action(el('communitySubmit'),async()=>{
@@ -211,7 +221,7 @@ el('reviewCompose').onsubmit=event=>{event.preventDefault();if(loginRequired())r
 el('moreReviews').onclick=()=>action(el('moreReviews'),()=>loadReviews(false));
 for(const [button,value] of [['copyTitle',()=>chart?.title],['shareBtn',()=>location.href]]) el(button).onclick=()=>action(el(button),async()=>{await navigator.clipboard.writeText(value());message('已複製');});
 // The separate chart-download.js handler retains the authoritative private-package flow.
-await import('./chart-download.js?v=scb-writer-33edf10fe39b');
+await import('./chart-download.js?v=scb-player-59d6cd5804d5');
 async function authChanged() {
   const revision=++authRevision;
   if(!chart)return;

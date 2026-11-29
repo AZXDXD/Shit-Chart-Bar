@@ -1,11 +1,12 @@
-import { hasChartVideo } from './chart-media-status.js?v=scb-writer-33edf10fe39b';
+import { hasChartVideo } from './chart-media-status.js?v=scb-player-59d6cd5804d5';
+import { publicName } from './public-name.js?v=scb-player-59d6cd5804d5';
 
 export const defaultFavoriteFilters = () => ({ query: '', difficulties: [], minRating: null, maxRating: null, weStarLevel: null, strip: '', video: '', sortBy: 'newest' });
 
 export function filterFavorites(charts, filters) {
   const query = filters.query.trim().toLocaleLowerCase();
   const matches = charts.filter(chart => {
-    const names = [chart.title, chart.charter_name, chart.profiles?.charter_name, chart.profiles?.username];
+    const names = [chart.title, publicName(chart), chart.profiles ? publicName(chart.profiles) : ''];
     if (query && !names.some(name => String(name || '').toLocaleLowerCase().includes(query))) return false;
     if (filters.difficulties.length && !filters.difficulties.includes(chart.difficulty)) return false;
     if (chart.difficulty === 'WORLDS_END') {
