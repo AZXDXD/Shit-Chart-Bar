@@ -1,0 +1,3 @@
+# Preserve reviewed SQL bytes and recognize their original CRLF line endings.
+# Scoped to reference files only; website and active migrations are unaffected.
+*.sql.reference -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

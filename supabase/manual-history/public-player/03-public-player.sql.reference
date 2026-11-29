@@ -1,0 +1,503 @@
+-- FINAL LOCAL PRODUCTION PREPARATION wnjmtgefhgoshgmxmxbd. Manual execution requires separate approval.
+-- Confirm Dashboard project identity. This SQL does not establish server Project Ref.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='30s';
+SET LOCAL search_path=pg_catalog;
+LOCK TABLE public.profiles,public.charts IN SHARE ROW EXCLUSIVE MODE;
+DO $production_snapshot_guard$
+DECLARE actual jsonb; expected jsonb := '{"owner":"postgres","rls":[true,false],"roles":[{"name":"anon","inherit":true,"bypassrls":false,"superuser":false,"usable_memberships":[]},{"name":"authenticated","inherit":true,"bypassrls":false,"superuser":false,"usable_memberships":[]},{"name":"authenticator","inherit":false,"bypassrls":false,"superuser":false,"usable_memberships":[]},{"name":"postgres","inherit":true,"bypassrls":true,"superuser":false,"usable_memberships":["anon","authenticated","authenticator","pg_create_subscription","pg_database_owner","pg_monitor","pg_read_all_data","pg_read_all_settings","pg_read_all_stats","pg_signal_backend","pg_stat_scan_tables","service_role","supabase_privileged_role"]},{"name":"service_role","inherit":true,"bypassrls":true,"superuser":false,"usable_memberships":[]}],"policies":[{"cmd":"INSERT","name":"profiles_insert_own","roles":["authenticated"],"check_md5":"bc9c729a84690340789a4e4f01175335","using_md5":null,"permissive":"PERMISSIVE"},{"cmd":"SELECT","name":"profiles_select_all","roles":["public"],"check_md5":null,"using_md5":"b326b5062b2f0e69046810717534cb09","permissive":"PERMISSIVE"},{"cmd":"UPDATE","name":"profiles_update_own","roles":["authenticated"],"check_md5":"bc9c729a84690340789a4e4f01175335","using_md5":"bc9c729a84690340789a4e4f01175335","permissive":"PERMISSIVE"}],"constraints":[{"name":"chart_tag_votes_user_id_fkey","type":"f","columns":[3],"relation":"public.chart_tag_votes","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"charts_user_id_fkey1","type":"f","columns":[2],"relation":"public.charts","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"community_ratings_user_id_fkey","type":"f","columns":[2],"relation":"public.community_ratings","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"downloads_user_id_fkey","type":"f","columns":[3],"relation":"public.downloads","validated":true,"definition_md5":"29d3bb108d0dee97181f86374552f6c3","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"favorites_user_id_fkey","type":"f","columns":[1],"relation":"public.favorites","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"profiles_id_fkey","type":"f","columns":[1],"relation":"public.profiles","validated":true,"definition_md5":"0061c9fb3a9abcf2edbcd4a42467a9c3","referenced_columns":[2],"referenced_relation":"auth.users"},{"name":"profiles_pkey","type":"p","columns":[1],"relation":"public.profiles","validated":true,"definition_md5":"4c6419b3704337bbfe50f018842a9ad3","referenced_columns":null,"referenced_relation":null},{"name":"review_helpful_user_id_fkey","type":"f","columns":[2],"relation":"public.review_helpful","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"reviews_user_id_fkey","type":"f","columns":[3],"relation":"public.reviews","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"}],"columns":[{"name":"id","type":"uuid","not_null":true,"default_md5":null},{"name":"username","type":"text","not_null":true,"default_md5":null},{"name":"charter_name","type":"text","not_null":false,"default_md5":null},{"name":"avatar_url","type":"text","not_null":false,"default_md5":null},{"name":"bio","type":"text","not_null":false,"default_md5":null},{"name":"provider","type":"text","not_null":false,"default_md5":null},{"name":"provider_id","type":"text","not_null":false,"default_md5":null},{"name":"yt_channel","type":"text","not_null":false,"default_md5":null},{"name":"twitter_handle","type":"text","not_null":false,"default_md5":null},{"name":"discord_invite","type":"text","not_null":false,"default_md5":null},{"name":"is_verified","type":"boolean","not_null":false,"default_md5":"68934a3e9455fa72420237eb05902327"},{"name":"created_at","type":"timestamp with time zone","not_null":false,"default_md5":"75230039beb12ce952f24927f2bfa2f2"},{"name":"updated_at","type":"timestamp with time zone","not_null":false,"default_md5":"75230039beb12ce952f24927f2bfa2f2"}],"triggers":[{"name":"on_auth_user_created","type":5,"enabled":"O","handler":"public.handle_new_user()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","relation":"auth.users","handler_md5":"155201cffddbe05855a720dcd22fec73","handler_owner":"postgres","handler_definer":true},{"name":"profiles_updated_at","type":19,"enabled":"O","handler":"public.set_updated_at()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","relation":"public.profiles","handler_md5":"8cbef02c453db42177dbdc960895b4dd","handler_owner":"postgres","handler_definer":false}],"trigger_events":[{"name":"on_auth_user_created","relation":"auth.users","update_columns":"","type":5,"enabled":"O","handler":"public.handle_new_user()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","when_md5":null,"argument_count":0},{"name":"profiles_updated_at","relation":"public.profiles","update_columns":"","type":19,"enabled":"O","handler":"public.set_updated_at()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","when_md5":null,"argument_count":0}]}'::jsonb; item text; events jsonb;
+BEGIN
+ IF current_user<>'postgres' OR session_user<>'postgres' OR current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+ OR current_setting('session_replication_role')<>'origin' OR current_setting('standard_conforming_strings')<>'on' THEN RAISE EXCEPTION 'Unexpected Production deployment runtime'; END IF;
+ WITH captured AS (-- STAGING ONLY. Fresh evidence required; model match is NOT approval.
+
+
+
+
+WITH acl_lines AS (
+ SELECT jsonb_build_array('table'::text,NULL::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text AS line
+ FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid=to_regclass('public.charts')
+ UNION ALL SELECT jsonb_build_array('column',a.attname::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text
+ FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid=to_regclass('public.charts') AND a.attnum>0 AND NOT a.attisdropped
+),
+acl_fingerprint AS (
+ SELECT encode(sha256(convert_to(coalesce(string_agg(line,E'\n' ORDER BY line COLLATE "C"),''),'UTF8')),'hex') AS sha256 FROM acl_lines
+),
+
+profile_acl_lines AS (
+ SELECT jsonb_build_array('table'::text,NULL::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text AS line
+ FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid='public.profiles'::regclass
+ UNION ALL SELECT jsonb_build_array('column',a.attname::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text
+ FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped
+), profile_acl_fingerprint AS (
+ SELECT encode(sha256(convert_to(coalesce(string_agg(line,E'\n' ORDER BY line COLLATE "C"),''),'UTF8')),'hex') AS hash,
+ coalesce(jsonb_agg(line::jsonb ORDER BY line COLLATE "C"),'[]'::jsonb) AS entries FROM profile_acl_lines
+), state AS (
+ SELECT jsonb_build_object(
+ 'profiles_acl_sha256',(SELECT hash FROM profile_acl_fingerprint),
+ 'profiles_acl',(SELECT entries FROM profile_acl_fingerprint),
+ 'columns',(SELECT jsonb_agg(jsonb_build_object('name',a.attname,'type',format_type(a.atttypid,a.atttypmod),'not_null',a.attnotnull,
+ 'default_md5',md5(pg_get_expr(d.adbin,d.adrelid))) ORDER BY a.attnum)
+ FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+ WHERE a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped),
+ 'constraints',(SELECT jsonb_agg(jsonb_build_object('name',k.conname,'relation',k.conrelid::regclass::text,
+ 'type',k.contype,'validated',k.convalidated,'columns',k.conkey,'referenced_relation',CASE WHEN k.confrelid<>0 THEN k.confrelid::regclass::text END,
+ 'referenced_columns',k.confkey,'definition_md5',md5(pg_get_constraintdef(k.oid))) ORDER BY k.conrelid::regclass::text,k.conname)
+ FROM pg_constraint k WHERE k.conrelid='public.profiles'::regclass OR k.confrelid='public.profiles'::regclass),
+ 'owner',(SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='public.profiles'::regclass),
+ 'rls',(SELECT jsonb_build_array(relrowsecurity,relforcerowsecurity) FROM pg_class WHERE oid='public.profiles'::regclass),
+ 'policies',(SELECT jsonb_agg(jsonb_build_object('name',policyname,'roles',roles,'permissive',permissive,'cmd',cmd,
+ 'using_md5',md5(qual),'check_md5',md5(with_check)) ORDER BY policyname) FROM pg_policies p WHERE schemaname='public' AND tablename='profiles'),
+ 'matrix',(SELECT jsonb_agg(jsonb_build_object('role',r.rolname,'column',a.attname,
+ 'select',has_column_privilege(r.oid,a.attrelid,a.attnum,'SELECT'),
+ 'insert',has_column_privilege(r.oid,a.attrelid,a.attnum,'INSERT'),
+ 'update',has_column_privilege(r.oid,a.attrelid,a.attnum,'UPDATE'),
+ 'select_grant_option',has_column_privilege(r.oid,a.attrelid,a.attnum,'SELECT WITH GRANT OPTION')) ORDER BY r.rolname,a.attnum)
+ FROM pg_roles r CROSS JOIN pg_attribute a WHERE r.rolname IN('anon','authenticated','service_role','authenticator')
+ AND a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped),
+ 'roles',(SELECT jsonb_agg(jsonb_build_object('name',r.rolname,'bypassrls',r.rolbypassrls,'superuser',r.rolsuper,'inherit',r.rolinherit,
+ 'usable_memberships',ARRAY(SELECT parent.rolname::text FROM pg_roles parent WHERE parent.oid<>r.oid AND pg_has_role(r.oid,parent.oid,'USAGE') ORDER BY parent.rolname)) ORDER BY r.rolname)
+ FROM pg_roles r WHERE r.rolname IN('anon','authenticated','service_role','authenticator','postgres')),
+ 'triggers',(SELECT jsonb_agg(jsonb_build_object('name',t.tgname,'relation',t.tgrelid::regclass::text,'type',t.tgtype,'enabled',t.tgenabled,
+ 'handler',t.tgfoid::regprocedure::text,'handler_md5',md5(pg_get_functiondef(t.tgfoid)),
+ 'handler_definer',p.prosecdef,'handler_owner',pg_get_userbyid(p.proowner),'args_md5',md5(t.tgargs)) ORDER BY t.tgname)
+ FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid IN('public.profiles'::regclass,'auth.users'::regclass) AND NOT t.tgisinternal),
+ 'dependent_objects',(SELECT jsonb_agg(jsonb_build_object('kind',c.relkind,'name',c.oid::regclass::text,'definition_md5',md5(pg_get_viewdef(c.oid,true))) ORDER BY c.relname)
+ FROM pg_class c WHERE c.oid IN(to_regclass('public.player_favorite_visible_profiles'),to_regclass('public.player_public_favorites'))),
+ 'charts_acl_sha256',(SELECT sha256 FROM acl_fingerprint),
+ 'download_md5',md5(pg_get_functiondef(to_regprocedure('public.record_chart_download(uuid)'))),
+ 'rpc_invariants',(SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'md5',md5(pg_get_functiondef(p.oid)),
+ 'owner',pg_get_userbyid(p.proowner),'definer',p.prosecdef,'acl',p.proacl::text) ORDER BY p.oid::regprocedure::text)
+ FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN('public_player_profile','public_player_charts','search_charts','search_charts_multi','record_chart_download'))
+ ) AS details
+)
+SELECT details,details->>'profiles_acl_sha256'='0f46a32ebffc1bbb2e10ff54b987903790c6d96154383828996f431b5a32e8a8' AS modeled_acl_matches,1::bigint AS audit_total_rows FROM state) SELECT details INTO actual FROM captured;
+ IF actual->>'profiles_acl_sha256' IS DISTINCT FROM 'e737760efdfb70f344ef7df1821e21e9ae84a36b6a428a93a684fb4953ff0a0a' THEN RAISE EXCEPTION 'Production profile ACL stage drift; do not re-pin'; END IF;
+ FOREACH item IN ARRAY ARRAY['owner','rls','roles','policies','constraints','columns','triggers'] LOOP
+  IF actual->item IS DISTINCT FROM expected->item THEN RAISE EXCEPTION 'Production profile security/schema stage drift: %',item; END IF;
+ END LOOP;
+ SELECT jsonb_agg(jsonb_build_object('name',t.tgname,'relation',t.tgrelid::regclass::text,'update_columns',t.tgattr::text,
+ 'type',t.tgtype,'enabled',t.tgenabled,'handler',t.tgfoid::regprocedure::text,'when_md5',md5(pg_get_expr(t.tgqual,t.tgrelid)),
+ 'argument_count',t.tgnargs,'args_md5',md5(t.tgargs)) ORDER BY t.tgrelid::regclass::text,t.tgname) INTO events
+ FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgrelid IN('public.profiles'::regclass,'auth.users'::regclass);
+ IF events IS DISTINCT FROM expected->'trigger_events' THEN RAISE EXCEPTION 'Production trigger event/WHEN/argument drift'; END IF;
+END $production_snapshot_guard$;
+
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '30s';
+
+DO $preflight$
+DECLARE item record; stars integer; role_info record;
+BEGIN
+  IF current_setting('server_version_num')::integer < 150000 THEN
+    RAISE EXCEPTION 'PostgreSQL 15+ required for security_invoker views';
+  END IF;
+  IF EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname IN ('anon','authenticated')
+    AND (rolsuper OR rolbypassrls)) THEN RAISE EXCEPTION 'API roles must obey RLS'; END IF;
+  IF current_user IN ('anon','authenticated') THEN RAISE EXCEPTION 'Use reviewed migration owner'; END IF;
+  FOR item IN SELECT * FROM (VALUES
+    ('profiles','id'),('profiles','username'),('profiles','charter_name'),('profiles','avatar_url'),('profiles','bio'),
+    ('charts','id'),('charts','user_id'),('charts','title'),('charts','composer'),('charts','charter_name'),
+    ('charts','difficulty'),('charts','rating'),('charts','we_attribute'),('charts','cover_path'),
+    ('charts','strip_path'),('charts','youtube_url'),('charts','status'),('charts','created_at'),
+    ('favorites','user_id'),('favorites','chart_id'),('favorites','created_at'),
+    ('tags','id'),('tags','name'),('chart_tags','chart_id'),('chart_tags','tag_id')
+  ) AS expected(tbl,col) LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid=pg_catalog.to_regclass('public.'||item.tbl)
+        AND attname=item.col AND attnum>0 AND NOT attisdropped) THEN
+      RAISE EXCEPTION 'Missing %.%; inspect actual schema before deploying',item.tbl,item.col;
+    END IF;
+    IF NOT pg_catalog.has_column_privilege(current_user,'public.'||item.tbl,item.col,'SELECT') THEN
+      RAISE EXCEPTION 'RPC creator lacks SELECT on %.%; review owner grants',item.tbl,item.col;
+    END IF;
+  END LOOP;
+  -- Validate types as well as names: PL/pgSQL query planning is otherwise deferred.
+  FOR item IN SELECT * FROM (VALUES
+    ('profiles','id','uuid'),('profiles','username','string'),('profiles','charter_name','string'),
+    ('profiles','avatar_url','string'),('profiles','bio','string'),
+    ('profiles','yt_channel','string'),('profiles','twitter_handle','string'),('profiles','discord_invite','string'),
+    ('charts','id','uuid'),('charts','user_id','uuid'),('charts','title','string'),('charts','composer','string'),
+    ('charts','charter_name','string'),('charts','difficulty','label'),('charts','status','label'),
+    ('charts','rating','number'),('charts','we_star','integer'),('charts','we_star_level','integer'),
+    ('charts','we_attribute','string'),('charts','cover_path','string'),('charts','strip_path','string'),('charts','youtube_url','string'),
+    ('charts','created_at','time'),('charts','published_at','time'),
+    ('favorites','user_id','uuid'),('favorites','chart_id','uuid'),('favorites','created_at','time')
+  ) AS expected(tbl,col,kind) LOOP
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_type t ON t.oid=a.atttypid
+      WHERE a.attrelid=pg_catalog.to_regclass('public.'||item.tbl) AND a.attname=item.col AND a.attnum>0 AND NOT a.attisdropped
+      AND NOT (CASE item.kind WHEN 'uuid' THEN t.oid='pg_catalog.uuid'::regtype
+        WHEN 'string' THEN t.typcategory='S' WHEN 'label' THEN t.typcategory IN ('S','E')
+        WHEN 'number' THEN t.typcategory='N'
+        WHEN 'integer' THEN t.oid IN ('pg_catalog.int2'::regtype,'pg_catalog.int4'::regtype,'pg_catalog.int8'::regtype)
+        WHEN 'time' THEN t.oid IN ('pg_catalog.timestamp'::regtype,'pg_catalog.timestamptz'::regtype) ELSE false END)) THEN
+      RAISE EXCEPTION 'Incompatible type for %.%; inspect actual schema before deploying',item.tbl,item.col;
+    END IF;
+  END LOOP;
+  SELECT count(*) INTO stars FROM pg_catalog.pg_attribute WHERE attrelid='public.charts'::regclass
+    AND attname IN ('we_star_level','we_star') AND attnum>0 AND NOT attisdropped;
+  IF stars<>1 THEN RAISE EXCEPTION 'Expected exactly one WE star column; inspect (do not add/rename columns)'; END IF;
+  IF pg_catalog.to_regclass('public.player_favorite_visible_charts') IS NOT NULL
+    OR pg_catalog.to_regclass('public.player_favorite_visible_profiles') IS NOT NULL
+    OR pg_catalog.to_regclass('public.player_public_favorites') IS NOT NULL
+    OR EXISTS (SELECT FROM pg_catalog.pg_trigger WHERE tgrelid='public.profiles'::regclass
+      AND tgname='player_bio_length') THEN
+    RAISE EXCEPTION 'Profile trigger or favorite views already exist; inspect before deploying';
+  END IF;
+  IF EXISTS (SELECT FROM (VALUES
+    ('charts','id','chart_tags','chart_id'),('tags','id','chart_tags','tag_id'),
+    ('charts','id','favorites','chart_id'),('profiles','id','favorites','user_id')
+  ) j(t1,c1,t2,c2) JOIN pg_catalog.pg_attribute a ON a.attrelid=pg_catalog.to_regclass('public.'||j.t1) AND a.attname=j.c1
+    JOIN pg_catalog.pg_attribute b ON b.attrelid=pg_catalog.to_regclass('public.'||j.t2) AND b.attname=j.c2
+    WHERE a.atttypid<>b.atttypid OR NOT EXISTS (
+      SELECT FROM pg_catalog.pg_operator o WHERE o.oprnamespace='pg_catalog'::regnamespace
+      AND o.oprname='=' AND o.oprleft=a.atttypid AND o.oprright=b.atttypid
+    )) THEN RAISE EXCEPTION 'Incompatible favorite/tag join column types'; END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_constraint k
+    WHERE k.conrelid='public.favorites'::regclass AND k.contype IN ('p','u') AND NOT k.condeferrable
+      AND k.conkey @> ARRAY[
+        (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid=k.conrelid AND attname='user_id'),
+        (SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid=k.conrelid AND attname='chart_id')
+      ] AND pg_catalog.cardinality(k.conkey)=2) THEN
+    RAISE EXCEPTION 'Expected nondeferrable unique favorites(user_id, chart_id)';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid='public.profiles'::regclass
+      AND attname IN ('github_url','website_url','favorites_public') AND attnum>0 AND NOT attisdropped)
+    OR EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='public' AND p.proname IN ('public_player_profile','public_player_charts','enforce_player_bio_length')) THEN
+    RAISE EXCEPTION 'New objects already exist; inspect, do not rerun or overwrite';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_class WHERE oid IN
+      ('public.profiles'::regclass,'public.charts'::regclass,'public.favorites'::regclass) AND NOT relrowsecurity) THEN
+    RAISE EXCEPTION 'Expected existing RLS enabled; no policies will be changed';
+  END IF;
+  IF NOT pg_catalog.has_schema_privilege(current_user,'public','CREATE')
+    OR NOT pg_catalog.pg_has_role(current_user,(SELECT relowner FROM pg_catalog.pg_class
+       WHERE oid='public.profiles'::regclass),'USAGE') THEN
+    RAISE EXCEPTION 'Deployment role must own profiles and be able to create public objects';
+  END IF;
+  FOR item IN SELECT * FROM pg_catalog.pg_roles WHERE rolname IN ('anon','authenticated') LOOP
+    IF NOT pg_catalog.has_schema_privilege(item.rolname,'public','USAGE')
+      OR EXISTS (SELECT FROM pg_catalog.pg_class c WHERE c.oid IN
+        ('public.profiles'::regclass,'public.charts'::regclass,'public.favorites'::regclass)
+        AND NOT c.relforcerowsecurity AND pg_catalog.pg_has_role(item.oid,c.relowner,'USAGE')) THEN
+      RAISE EXCEPTION 'API role % lacks schema access or can bypass ownership RLS',item.rolname;
+    END IF;
+    IF EXISTS (SELECT FROM pg_catalog.pg_attribute a
+      WHERE a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped
+      AND a.attname IN ('id','username','charter_name','avatar_url','bio','yt_channel','twitter_handle','discord_invite')
+      AND NOT pg_catalog.has_column_privilege(item.oid,a.attrelid,a.attnum,'SELECT')) THEN
+      RAISE EXCEPTION 'API role % lacks a required profile SELECT grant',item.rolname;
+    END IF;
+    IF EXISTS (SELECT FROM pg_catalog.pg_attribute a
+      WHERE a.attrelid IN ('public.charts'::regclass,'public.tags'::regclass,'public.chart_tags'::regclass)
+      AND a.attnum>0 AND NOT a.attisdropped AND (
+        (a.attrelid='public.charts'::regclass AND a.attname IN ('id','user_id','title','composer','charter_name',
+          'difficulty','rating','we_star','we_star_level','we_attribute','cover_path','strip_path','youtube_url','status','created_at','published_at'))
+        OR (a.attrelid='public.tags'::regclass AND a.attname IN ('id','name'))
+        OR (a.attrelid='public.chart_tags'::regclass AND a.attname IN ('chart_id','tag_id')))
+      AND NOT pg_catalog.has_column_privilege(item.oid,a.attrelid,a.attnum,'SELECT')) THEN
+      RAISE EXCEPTION 'API role % lacks a required chart/tag SELECT grant',item.rolname;
+    END IF;
+  END LOOP;
+  FOR item IN SELECT attname FROM pg_catalog.pg_attribute WHERE attrelid='public.profiles'::regclass
+    AND attname IN ('charter_name','bio','yt_channel','twitter_handle','discord_invite') AND attnum>0 AND NOT attisdropped LOOP
+    IF NOT pg_catalog.has_column_privilege('authenticated','public.profiles',item.attname,'UPDATE') THEN
+      RAISE EXCEPTION 'Missing authenticated UPDATE on profiles.%',item.attname;
+    END IF;
+  END LOOP;
+  SELECT oid,rolsuper,rolbypassrls INTO role_info FROM pg_catalog.pg_roles WHERE rolname=current_user;
+  IF NOT (role_info.rolsuper OR role_info.rolbypassrls OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_class WHERE oid='public.favorites'::regclass
+        AND relowner=role_info.oid AND NOT relforcerowsecurity)) THEN
+    RAISE EXCEPTION 'RPC owner cannot read opted-in favorites across RLS; review owner, do not weaken RLS';
+  END IF;
+END $preflight$;
+
+ALTER TABLE public.profiles ADD COLUMN github_url text,
+  ADD COLUMN website_url text,
+  ADD COLUMN favorites_public boolean NOT NULL DEFAULT false;
+-- Minimal NEW column grants; existing public profile columns must already be readable.
+-- Row visibility and ownership continue to use existing profiles RLS.
+GRANT SELECT (github_url,website_url,favorites_public) ON public.profiles TO anon,authenticated;
+GRANT UPDATE (github_url,website_url,favorites_public) ON public.profiles TO authenticated;
+
+-- Nested invoker view forces chart RLS to use the original caller even
+-- through the owner-rights favorites view. The exposed view contains only
+-- opt-in relationships to published charts visible to that caller.
+CREATE VIEW public.player_favorite_visible_charts WITH (security_invoker=true) AS
+  SELECT c.id FROM public.charts c WHERE c.status::text='published';
+CREATE VIEW public.player_favorite_visible_profiles WITH (security_invoker=true) AS
+  SELECT p.id FROM public.profiles p WHERE p.favorites_public IS TRUE;
+CREATE VIEW public.player_public_favorites WITH (security_barrier=true) AS
+  SELECT f.user_id,f.chart_id,f.created_at
+  FROM public.favorites f
+  JOIN public.player_favorite_visible_profiles p ON p.id=f.user_id
+  JOIN public.player_favorite_visible_charts c ON c.id=f.chart_id;
+DO $view_acl$
+DECLARE entry record;
+BEGIN
+  FOR entry IN SELECT c.oid::regclass AS relation,a.grantee
+    FROM pg_catalog.pg_class c CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
+    WHERE c.oid IN ('public.player_favorite_visible_charts'::regclass,'public.player_favorite_visible_profiles'::regclass,'public.player_public_favorites'::regclass)
+    AND a.grantee<>c.relowner LOOP
+    EXECUTE pg_catalog.format('REVOKE ALL ON TABLE %s FROM %s',entry.relation,
+      CASE WHEN entry.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(pg_catalog.pg_get_userbyid(entry.grantee)) END);
+  END LOOP;
+END $view_acl$;
+GRANT SELECT ON public.player_public_favorites TO anon,authenticated;
+
+-- Unlike CHECK NOT VALID, unchanged legacy long bios do not block unrelated updates.
+CREATE FUNCTION public.enforce_player_bio_length() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $bio$
+BEGIN
+  IF TG_OP='UPDATE' THEN
+    IF NEW.bio IS NOT DISTINCT FROM OLD.bio THEN RETURN NEW; END IF;
+  END IF;
+  IF pg_catalog.char_length(NEW.bio)>500 THEN
+    RAISE EXCEPTION 'Personal bio must contain at most 500 characters' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END $bio$;
+CREATE TRIGGER player_bio_length BEFORE INSERT OR UPDATE OF bio ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_player_bio_length();
+
+-- Compile optional columns to explicit identifiers or NULL, never runtime user SQL.
+DO $compile$
+DECLARE star_col text; published_expr text; definition text; social_json text='';
+  available text[]='{}'; field text; expr text; viewer text;
+BEGIN
+  SELECT attname INTO star_col FROM pg_catalog.pg_attribute WHERE attrelid='public.charts'::regclass
+    AND attname IN ('we_star_level','we_star') AND attnum>0 AND NOT attisdropped;
+  published_expr := CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid='public.charts'::regclass AND attname='published_at' AND attnum>0 AND NOT attisdropped)
+    THEN 'coalesce(c.published_at,c.created_at)' ELSE 'c.created_at' END;
+  -- INVOKER profile projection: validate existing column-level grants; do not broaden them.
+  FOREACH field IN ARRAY ARRAY['id','username','charter_name','avatar_url','bio','favorites_public'] LOOP
+    FOREACH viewer IN ARRAY ARRAY['anon','authenticated'] LOOP
+      IF NOT pg_catalog.has_column_privilege(viewer,'public.profiles',field,'SELECT') THEN
+        RAISE EXCEPTION 'Missing SELECT for % on profiles.%; review column grants separately',viewer,field;
+      END IF;
+    END LOOP;
+  END LOOP;
+  FOREACH field IN ARRAY ARRAY['yt_channel','discord_invite','github_url','twitter_handle','website_url'] LOOP
+    expr := 'NULL::text';
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid='public.profiles'::regclass
+        AND attname=field AND attnum>0 AND NOT attisdropped) THEN
+      FOREACH viewer IN ARRAY ARRAY['anon','authenticated'] LOOP
+        IF NOT pg_catalog.has_column_privilege(viewer,'public.profiles',field,'SELECT') THEN
+          RAISE EXCEPTION 'Missing SELECT for % on profiles.%; review grants separately',viewer,field;
+        END IF;
+      END LOOP;
+      expr := pg_catalog.format('p.%I',field);
+      available := pg_catalog.array_append(available,field);
+    END IF;
+    social_json := social_json || pg_catalog.format(', %L, %s',field,expr);
+  END LOOP;
+  definition := $profile$
+CREATE FUNCTION public.public_player_profile(player uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $body$
+  SELECT pg_catalog.jsonb_build_object('id',p.id,
+    'username',CASE WHEN pg_catalog.strpos(p.username,'@')>0 THEN '玩家' ELSE p.username END,
+    'charter_name',CASE WHEN pg_catalog.strpos(p.charter_name,'@')>0 THEN '玩家' ELSE p.charter_name END,
+    'avatar_url',p.avatar_url,'bio',p.bio,'favorites_public',p.favorites_public,
+    'social_fields',__AVAILABLE__ __SOCIAL__)
+  FROM public.profiles p WHERE p.id=player;
+$body$;
+$profile$;
+  definition := pg_catalog.replace(definition,'__SOCIAL__',social_json);
+  definition := pg_catalog.replace(definition,'__AVAILABLE__',pg_catalog.format('%L::jsonb',pg_catalog.to_jsonb(available)::text));
+  EXECUTE definition;
+
+  -- All chart and tag reads run as the caller. Only the opt-in relationship
+  -- view uses owner permissions for favorites, with nested invoker chart RLS.
+  definition := $charts$
+CREATE FUNCTION public.public_player_charts(
+  player uuid, collection text, page_offset integer DEFAULT 0,
+  query text DEFAULT '', diffs text[] DEFAULT NULL,
+  min_r numeric DEFAULT NULL, max_r numeric DEFAULT NULL,
+  we_star_filter integer DEFAULT NULL, we_attribute_filter text DEFAULT NULL,
+  strip_filter boolean DEFAULT NULL, video_filter boolean DEFAULT NULL,
+  sort_by text DEFAULT 'newest', page_limit integer DEFAULT 20
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER
+SET search_path = '' AS $body$
+DECLARE result jsonb;
+BEGIN
+  IF player IS NULL OR collection IS NULL OR collection NOT IN ('posts','favorites')
+    OR page_offset IS NULL OR page_offset<0 OR page_offset>100000
+    OR page_limit IS NULL OR page_limit<1 OR page_limit>100
+    OR query IS NULL OR pg_catalog.char_length(query)>200
+    OR pg_catalog.cardinality(diffs)>6
+    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(diffs) d WHERE d IS NULL OR d NOT IN ('BASIC','ADVANCED','EXPERT','MASTER','ULTIMA','WORLDS_END'))
+    OR (min_r IS NOT NULL AND (min_r<1 OR min_r::text IN ('NaN','Infinity','-Infinity') OR min_r<>pg_catalog.round(min_r,1)))
+    OR (max_r IS NOT NULL AND (max_r<1 OR max_r::text IN ('NaN','Infinity','-Infinity') OR max_r<>pg_catalog.round(max_r,1)))
+    OR (min_r IS NOT NULL AND max_r IS NOT NULL AND min_r>max_r)
+    OR (we_star_filter IS NOT NULL AND we_star_filter NOT BETWEEN 1 AND 5)
+    OR pg_catalog.char_length(we_attribute_filter)>20
+    OR sort_by IS NULL OR sort_by NOT IN ('newest','oldest','title_asc','title_desc','favorite_newest','favorite_oldest')
+    OR (collection='posts' AND sort_by IN ('favorite_newest','favorite_oldest')) THEN
+    RAISE EXCEPTION 'Invalid public player search parameters' USING ERRCODE='22023';
+  END IF;
+  -- Missing players never reveal collection data. A private list has no visible count.
+  IF NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=player) THEN
+    RETURN pg_catalog.jsonb_build_object('visibility','not_found','charts','[]'::jsonb,'total_count',0);
+  END IF;
+  IF collection='favorites' AND NOT EXISTS (
+    SELECT 1 FROM public.profiles p WHERE p.id=player AND p.favorites_public IS TRUE
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object('visibility','private','charts','[]'::jsonb,'total_count',NULL);
+  END IF;
+  WITH matched AS MATERIALIZED (
+    SELECT c.id,c.user_id,c.title,c.composer,safe.charter_name,c.difficulty,c.rating,
+      c.__WE_STAR__ AS we_star_level,c.we_attribute,c.cover_path,c.strip_path,c.youtube_url,
+      __PUBLISHED__ AS published_at,c.created_at,f.created_at AS favorite_created_at
+    FROM public.charts c
+    CROSS JOIN LATERAL (SELECT CASE WHEN pg_catalog.strpos(c.charter_name,'@')>0
+      THEN '玩家' ELSE coalesce(nullif(c.charter_name,''),'玩家') END AS charter_name) safe
+    LEFT JOIN public.player_public_favorites f ON collection='favorites' AND f.chart_id=c.id AND f.user_id=player
+    WHERE c.status::text='published'
+      AND ((collection='posts' AND c.user_id=player) OR (collection='favorites' AND f.chart_id IS NOT NULL))
+      AND (coalesce(pg_catalog.cardinality(diffs),0)=0 OR c.difficulty::text=ANY(diffs))
+      AND ((c.difficulty::text='WORLDS_END'
+        AND (we_star_filter IS NULL OR c.__WE_STAR__=we_star_filter)
+        AND (we_attribute_filter IS NULL OR pg_catalog.strpos(pg_catalog.lower(c.we_attribute),pg_catalog.lower(pg_catalog.btrim(we_attribute_filter)))>0))
+        OR (c.difficulty::text<>'WORLDS_END' AND (min_r IS NULL OR c.rating>=min_r) AND (max_r IS NULL OR c.rating<=max_r)))
+      AND (strip_filter IS NULL OR (coalesce(pg_catalog.btrim(c.strip_path),'')<>'')=strip_filter)
+      AND (video_filter IS NULL OR (coalesce(pg_catalog.btrim(c.youtube_url),'') COLLATE pg_catalog."C" ~* '^https?://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]([a-z0-9-]{0,61}[a-z0-9])?([/?#]([a-z0-9._~!$&()*+,;=:@/?#-]|%[0-9a-f]{2})*)?$')=video_filter)
+      AND (pg_catalog.btrim(query)='' OR c.title ILIKE '%'||pg_catalog.btrim(query)||'%'
+        OR c.composer ILIKE '%'||pg_catalog.btrim(query)||'%'
+        OR safe.charter_name ILIKE '%'||pg_catalog.btrim(query)||'%'
+        OR EXISTS (SELECT 1 FROM public.chart_tags ct JOIN public.tags t ON t.id=ct.tag_id
+          WHERE ct.chart_id=c.id AND t.name ILIKE '%'||pg_catalog.btrim(query)||'%'))
+  ), ordered AS (
+    SELECT m.*,pg_catalog.row_number() OVER (ORDER BY
+      CASE WHEN sort_by='title_asc' THEN pg_catalog.lower(m.title) END ASC NULLS LAST,
+      CASE WHEN sort_by='title_desc' THEN pg_catalog.lower(m.title) END DESC NULLS LAST,
+      CASE WHEN sort_by IN ('newest','favorite_newest') THEN
+        CASE WHEN collection='favorites' THEN m.favorite_created_at ELSE m.published_at END END DESC NULLS LAST,
+      CASE WHEN sort_by IN ('oldest','favorite_oldest') THEN
+        CASE WHEN collection='favorites' THEN m.favorite_created_at ELSE m.published_at END END ASC NULLS LAST,
+      m.id ASC) AS position
+    FROM matched m
+  ), page_rows AS (
+    SELECT o.* FROM ordered o ORDER BY o.position LIMIT page_limit OFFSET page_offset
+  )
+  SELECT pg_catalog.jsonb_build_object('visibility','public',
+    'total_count',(SELECT count(*) FROM matched),
+    'charts',coalesce((SELECT pg_catalog.jsonb_agg(
+      (pg_catalog.to_jsonb(r)-'position') || pg_catalog.jsonb_build_object('chart_tags',coalesce(
+        (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('tags',pg_catalog.jsonb_build_object('name',t.name)))
+         FROM public.chart_tags ct JOIN public.tags t ON t.id=ct.tag_id WHERE ct.chart_id=r.id),'[]'::jsonb))
+      ORDER BY r.position) FROM page_rows r),'[]'::jsonb)) INTO result;
+  RETURN result;
+END $body$;
+$charts$;
+  definition := pg_catalog.replace(definition,'__WE_STAR__',pg_catalog.quote_ident(star_col));
+  definition := pg_catalog.replace(definition,'__PUBLISHED__',published_expr);
+  EXECUTE definition;
+END $compile$;
+
+-- Remove grants inherited from ALTER DEFAULT PRIVILEGES, including PUBLIC.
+DO $acl$
+DECLARE fn record; grantee record;
+BEGIN
+  FOR fn IN SELECT p.oid,p.proowner FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname IN ('public_player_profile','public_player_charts','enforce_player_bio_length') LOOP
+    EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',fn.oid::regprocedure);
+    FOR grantee IN SELECT DISTINCT a.grantee FROM pg_catalog.pg_proc p,
+      LATERAL pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+      WHERE p.oid=fn.oid AND a.grantee<>0 AND a.grantee<>fn.proowner LOOP
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %I',fn.oid::regprocedure,pg_catalog.pg_get_userbyid(grantee.grantee));
+    END LOOP;
+  END LOOP;
+END $acl$;
+GRANT EXECUTE ON FUNCTION public.public_player_profile(uuid) TO anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.public_player_charts(uuid,text,integer,text,text[],numeric,numeric,integer,text,boolean,boolean,text,integer) TO anon,authenticated;
+NOTIFY pgrst, 'reload schema';
+DO $production_snapshot_guard$
+DECLARE actual jsonb; expected jsonb := '{"owner":"postgres","rls":[true,false],"roles":[{"name":"anon","inherit":true,"bypassrls":false,"superuser":false,"usable_memberships":[]},{"name":"authenticated","inherit":true,"bypassrls":false,"superuser":false,"usable_memberships":[]},{"name":"authenticator","inherit":false,"bypassrls":false,"superuser":false,"usable_memberships":[]},{"name":"postgres","inherit":true,"bypassrls":true,"superuser":false,"usable_memberships":["anon","authenticated","authenticator","pg_create_subscription","pg_database_owner","pg_monitor","pg_read_all_data","pg_read_all_settings","pg_read_all_stats","pg_signal_backend","pg_stat_scan_tables","service_role","supabase_privileged_role"]},{"name":"service_role","inherit":true,"bypassrls":true,"superuser":false,"usable_memberships":[]}],"policies":[{"cmd":"INSERT","name":"profiles_insert_own","roles":["authenticated"],"check_md5":"bc9c729a84690340789a4e4f01175335","using_md5":null,"permissive":"PERMISSIVE"},{"cmd":"SELECT","name":"profiles_select_all","roles":["public"],"check_md5":null,"using_md5":"b326b5062b2f0e69046810717534cb09","permissive":"PERMISSIVE"},{"cmd":"UPDATE","name":"profiles_update_own","roles":["authenticated"],"check_md5":"bc9c729a84690340789a4e4f01175335","using_md5":"bc9c729a84690340789a4e4f01175335","permissive":"PERMISSIVE"}],"constraints":[{"name":"chart_tag_votes_user_id_fkey","type":"f","columns":[3],"relation":"public.chart_tag_votes","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"charts_user_id_fkey1","type":"f","columns":[2],"relation":"public.charts","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"community_ratings_user_id_fkey","type":"f","columns":[2],"relation":"public.community_ratings","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"downloads_user_id_fkey","type":"f","columns":[3],"relation":"public.downloads","validated":true,"definition_md5":"29d3bb108d0dee97181f86374552f6c3","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"favorites_user_id_fkey","type":"f","columns":[1],"relation":"public.favorites","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"profiles_id_fkey","type":"f","columns":[1],"relation":"public.profiles","validated":true,"definition_md5":"0061c9fb3a9abcf2edbcd4a42467a9c3","referenced_columns":[2],"referenced_relation":"auth.users"},{"name":"profiles_pkey","type":"p","columns":[1],"relation":"public.profiles","validated":true,"definition_md5":"4c6419b3704337bbfe50f018842a9ad3","referenced_columns":null,"referenced_relation":null},{"name":"review_helpful_user_id_fkey","type":"f","columns":[2],"relation":"public.review_helpful","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"},{"name":"reviews_user_id_fkey","type":"f","columns":[3],"relation":"public.reviews","validated":true,"definition_md5":"bd23ff1c400c9a6d57b7ca805b372bdd","referenced_columns":[1],"referenced_relation":"public.profiles"}],"columns":[{"name":"id","type":"uuid","not_null":true,"default_md5":null},{"name":"username","type":"text","not_null":true,"default_md5":null},{"name":"charter_name","type":"text","not_null":false,"default_md5":null},{"name":"avatar_url","type":"text","not_null":false,"default_md5":null},{"name":"bio","type":"text","not_null":false,"default_md5":null},{"name":"provider","type":"text","not_null":false,"default_md5":null},{"name":"provider_id","type":"text","not_null":false,"default_md5":null},{"name":"yt_channel","type":"text","not_null":false,"default_md5":null},{"name":"twitter_handle","type":"text","not_null":false,"default_md5":null},{"name":"discord_invite","type":"text","not_null":false,"default_md5":null},{"name":"is_verified","type":"boolean","not_null":false,"default_md5":"68934a3e9455fa72420237eb05902327"},{"name":"created_at","type":"timestamp with time zone","not_null":false,"default_md5":"75230039beb12ce952f24927f2bfa2f2"},{"name":"updated_at","type":"timestamp with time zone","not_null":false,"default_md5":"75230039beb12ce952f24927f2bfa2f2"},{"name":"github_url","type":"text","not_null":false,"default_md5":null},{"name":"website_url","type":"text","not_null":false,"default_md5":null},{"name":"favorites_public","type":"boolean","not_null":true,"default_md5":"68934a3e9455fa72420237eb05902327"}],"triggers":[{"name":"on_auth_user_created","type":5,"enabled":"O","handler":"public.handle_new_user()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","relation":"auth.users","handler_md5":"155201cffddbe05855a720dcd22fec73","handler_owner":"postgres","handler_definer":true},{"name":"player_bio_length","type":23,"enabled":"O","handler":"public.enforce_player_bio_length()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","relation":"public.profiles","handler_md5":"0071790fb813a61d5b304e4db9b1a46c","handler_owner":"postgres","handler_definer":false},{"name":"profiles_updated_at","type":19,"enabled":"O","handler":"public.set_updated_at()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","relation":"public.profiles","handler_md5":"8cbef02c453db42177dbdc960895b4dd","handler_owner":"postgres","handler_definer":false}],"trigger_events":[{"name":"on_auth_user_created","relation":"auth.users","update_columns":"","type":5,"enabled":"O","handler":"public.handle_new_user()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","when_md5":null,"argument_count":0},{"name":"player_bio_length","relation":"public.profiles","update_columns":"5","type":23,"enabled":"O","handler":"public.enforce_player_bio_length()","when_md5":null,"argument_count":0,"args_md5":"d41d8cd98f00b204e9800998ecf8427e"},{"name":"profiles_updated_at","relation":"public.profiles","update_columns":"","type":19,"enabled":"O","handler":"public.set_updated_at()","args_md5":"d41d8cd98f00b204e9800998ecf8427e","when_md5":null,"argument_count":0}]}'::jsonb; item text; events jsonb;
+BEGIN
+ IF current_user<>'postgres' OR session_user<>'postgres' OR current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999
+ OR current_setting('session_replication_role')<>'origin' OR current_setting('standard_conforming_strings')<>'on' THEN RAISE EXCEPTION 'Unexpected Production deployment runtime'; END IF;
+ WITH captured AS (-- STAGING ONLY. Fresh evidence required; model match is NOT approval.
+
+
+
+
+WITH acl_lines AS (
+ SELECT jsonb_build_array('table'::text,NULL::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text AS line
+ FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid=to_regclass('public.charts')
+ UNION ALL SELECT jsonb_build_array('column',a.attname::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text
+ FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid=to_regclass('public.charts') AND a.attnum>0 AND NOT a.attisdropped
+),
+acl_fingerprint AS (
+ SELECT encode(sha256(convert_to(coalesce(string_agg(line,E'\n' ORDER BY line COLLATE "C"),''),'UTF8')),'hex') AS sha256 FROM acl_lines
+),
+
+profile_acl_lines AS (
+ SELECT jsonb_build_array('table'::text,NULL::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text AS line
+ FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid='public.profiles'::regclass
+ UNION ALL SELECT jsonb_build_array('column',a.attname::text,pg_get_userbyid(x.grantor)::text,
+ CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text
+ FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped
+), profile_acl_fingerprint AS (
+ SELECT encode(sha256(convert_to(coalesce(string_agg(line,E'\n' ORDER BY line COLLATE "C"),''),'UTF8')),'hex') AS hash,
+ coalesce(jsonb_agg(line::jsonb ORDER BY line COLLATE "C"),'[]'::jsonb) AS entries FROM profile_acl_lines
+), state AS (
+ SELECT jsonb_build_object(
+ 'profiles_acl_sha256',(SELECT hash FROM profile_acl_fingerprint),
+ 'profiles_acl',(SELECT entries FROM profile_acl_fingerprint),
+ 'columns',(SELECT jsonb_agg(jsonb_build_object('name',a.attname,'type',format_type(a.atttypid,a.atttypmod),'not_null',a.attnotnull,
+ 'default_md5',md5(pg_get_expr(d.adbin,d.adrelid))) ORDER BY a.attnum)
+ FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+ WHERE a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped),
+ 'constraints',(SELECT jsonb_agg(jsonb_build_object('name',k.conname,'relation',k.conrelid::regclass::text,
+ 'type',k.contype,'validated',k.convalidated,'columns',k.conkey,'referenced_relation',CASE WHEN k.confrelid<>0 THEN k.confrelid::regclass::text END,
+ 'referenced_columns',k.confkey,'definition_md5',md5(pg_get_constraintdef(k.oid))) ORDER BY k.conrelid::regclass::text,k.conname)
+ FROM pg_constraint k WHERE k.conrelid='public.profiles'::regclass OR k.confrelid='public.profiles'::regclass),
+ 'owner',(SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid='public.profiles'::regclass),
+ 'rls',(SELECT jsonb_build_array(relrowsecurity,relforcerowsecurity) FROM pg_class WHERE oid='public.profiles'::regclass),
+ 'policies',(SELECT jsonb_agg(jsonb_build_object('name',policyname,'roles',roles,'permissive',permissive,'cmd',cmd,
+ 'using_md5',md5(qual),'check_md5',md5(with_check)) ORDER BY policyname) FROM pg_policies p WHERE schemaname='public' AND tablename='profiles'),
+ 'matrix',(SELECT jsonb_agg(jsonb_build_object('role',r.rolname,'column',a.attname,
+ 'select',has_column_privilege(r.oid,a.attrelid,a.attnum,'SELECT'),
+ 'insert',has_column_privilege(r.oid,a.attrelid,a.attnum,'INSERT'),
+ 'update',has_column_privilege(r.oid,a.attrelid,a.attnum,'UPDATE'),
+ 'select_grant_option',has_column_privilege(r.oid,a.attrelid,a.attnum,'SELECT WITH GRANT OPTION')) ORDER BY r.rolname,a.attnum)
+ FROM pg_roles r CROSS JOIN pg_attribute a WHERE r.rolname IN('anon','authenticated','service_role','authenticator')
+ AND a.attrelid='public.profiles'::regclass AND a.attnum>0 AND NOT a.attisdropped),
+ 'roles',(SELECT jsonb_agg(jsonb_build_object('name',r.rolname,'bypassrls',r.rolbypassrls,'superuser',r.rolsuper,'inherit',r.rolinherit,
+ 'usable_memberships',ARRAY(SELECT parent.rolname::text FROM pg_roles parent WHERE parent.oid<>r.oid AND pg_has_role(r.oid,parent.oid,'USAGE') ORDER BY parent.rolname)) ORDER BY r.rolname)
+ FROM pg_roles r WHERE r.rolname IN('anon','authenticated','service_role','authenticator','postgres')),
+ 'triggers',(SELECT jsonb_agg(jsonb_build_object('name',t.tgname,'relation',t.tgrelid::regclass::text,'type',t.tgtype,'enabled',t.tgenabled,
+ 'handler',t.tgfoid::regprocedure::text,'handler_md5',md5(pg_get_functiondef(t.tgfoid)),
+ 'handler_definer',p.prosecdef,'handler_owner',pg_get_userbyid(p.proowner),'args_md5',md5(t.tgargs)) ORDER BY t.tgname)
+ FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE t.tgrelid IN('public.profiles'::regclass,'auth.users'::regclass) AND NOT t.tgisinternal),
+ 'dependent_objects',(SELECT jsonb_agg(jsonb_build_object('kind',c.relkind,'name',c.oid::regclass::text,'definition_md5',md5(pg_get_viewdef(c.oid,true))) ORDER BY c.relname)
+ FROM pg_class c WHERE c.oid IN(to_regclass('public.player_favorite_visible_profiles'),to_regclass('public.player_public_favorites'))),
+ 'charts_acl_sha256',(SELECT sha256 FROM acl_fingerprint),
+ 'download_md5',md5(pg_get_functiondef(to_regprocedure('public.record_chart_download(uuid)'))),
+ 'rpc_invariants',(SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'md5',md5(pg_get_functiondef(p.oid)),
+ 'owner',pg_get_userbyid(p.proowner),'definer',p.prosecdef,'acl',p.proacl::text) ORDER BY p.oid::regprocedure::text)
+ FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN('public_player_profile','public_player_charts','search_charts','search_charts_multi','record_chart_download'))
+ ) AS details
+)
+SELECT details,details->>'profiles_acl_sha256'='0f46a32ebffc1bbb2e10ff54b987903790c6d96154383828996f431b5a32e8a8' AS modeled_acl_matches,1::bigint AS audit_total_rows FROM state) SELECT details INTO actual FROM captured;
+ IF actual->>'profiles_acl_sha256' IS DISTINCT FROM '0f46a32ebffc1bbb2e10ff54b987903790c6d96154383828996f431b5a32e8a8' THEN RAISE EXCEPTION 'Production profile ACL stage drift; do not re-pin'; END IF;
+ FOREACH item IN ARRAY ARRAY['owner','rls','roles','policies','constraints','columns','triggers'] LOOP
+  IF actual->item IS DISTINCT FROM expected->item THEN RAISE EXCEPTION 'Production profile security/schema stage drift: %',item; END IF;
+ END LOOP;
+ SELECT jsonb_agg(jsonb_build_object('name',t.tgname,'relation',t.tgrelid::regclass::text,'update_columns',t.tgattr::text,
+ 'type',t.tgtype,'enabled',t.tgenabled,'handler',t.tgfoid::regprocedure::text,'when_md5',md5(pg_get_expr(t.tgqual,t.tgrelid)),
+ 'argument_count',t.tgnargs,'args_md5',md5(t.tgargs)) ORDER BY t.tgrelid::regclass::text,t.tgname) INTO events
+ FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgrelid IN('public.profiles'::regclass,'auth.users'::regclass);
+ IF events IS DISTINCT FROM expected->'trigger_events' THEN RAISE EXCEPTION 'Production trigger event/WHEN/argument drift'; END IF;
+END $production_snapshot_guard$;
+COMMIT;

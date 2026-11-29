@@ -1,0 +1,298 @@
+-- FINAL LOCAL PRODUCTION PREPARATION wnjmtgefhgoshgmxmxbd. Manual execution requires separate approval.
+-- Confirm Dashboard project identity. This SQL does not establish server Project Ref.
+-- Environment: production; preflight fingerprint is pinned, NOT deployment authorization.
+-- DRAFT ONLY. NOT APPROVED FOR DEPLOYMENT. Never run via the historical migration runner.
+-- Save 01-preflight.sql's ACL snapshot before any future approved execution.
+-- This file changes ACLs only. No table/function/policy/data/Auth/Storage changes.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+SET LOCAL search_path = pg_catalog;
+SET LOCAL row_security = on;
+
+DO $draft$
+DECLARE
+  -- TEMPLATE: use the reviewed standalone 02a-staging / 02b-production draft.
+  -- Never infer the environment from ACL counts or silently re-pin a fingerprint.
+  deployment_environment text := 'production';
+  expected_acl_sha256 text;
+  actual_acl_sha256 text;
+  chart oid := to_regclass('public.charts');
+  owner_id oid; anon_id oid; auth_id oid;
+  all_columns text[] := ARRAY['id','user_id','title','composer','charter_name','difficulty','rating','bpm',
+    'music_category','description','status','package_path','package_size_mb','cover_path','strip_path',
+    'youtube_url','download_count','view_count','avg_rating','review_count','avg_community_rating',
+    'created_at','updated_at','published_at','we_star_level','we_attribute'];
+  insert_columns text[] := ARRAY['user_id','title','composer','charter_name','difficulty','rating','bpm',
+    'music_category','description','status','package_path','package_size_mb','cover_path','strip_path',
+    'youtube_url','we_star_level','we_attribute'];
+  update_columns text[] := ARRAY['title','composer','charter_name','difficulty','rating','bpm',
+    'music_category','description','status','package_path','package_size_mb','cover_path','strip_path',
+    'youtube_url','we_star_level','we_attribute'];
+  column_list text; role_row record; attr record; function_row record;
+  before_other_acl jsonb; after_other_acl jsonb;
+  before_guard jsonb; after_guard jsonb; before_acl jsonb;
+  before_select_delete jsonb; after_select_delete jsonb;
+BEGIN
+  expected_acl_sha256 := CASE deployment_environment
+    WHEN 'staging' THEN '968e271436bc6d2267926a133af006c91a4be3c2648b05f3b995c76b2e9bd605'
+    WHEN 'production' THEN 'd3fe548bb7278724e94257491f8642dda4aff3e756a95ab0d23c19f32ddd9318'
+    ELSE NULL END;
+  IF expected_acl_sha256 IS NULL THEN
+    RAISE EXCEPTION 'Deployment environment not selected; use the reviewed environment-specific draft';
+  END IF;
+  IF current_user <> 'postgres' OR session_user <> 'postgres' THEN
+    RAISE EXCEPTION 'Expected postgres deployment/session role; no change made';
+  END IF;
+  IF current_setting('server_version_num')::integer < 170000
+     OR current_setting('server_version_num')::integer >= 180000 THEN
+    RAISE EXCEPTION 'Expected PostgreSQL 17; independent review required';
+  END IF;
+  SELECT oid INTO anon_id FROM pg_roles WHERE rolname='anon';
+  SELECT oid INTO auth_id FROM pg_roles WHERE rolname='authenticated';
+  IF chart IS NULL OR anon_id IS NULL OR auth_id IS NULL THEN
+    RAISE EXCEPTION 'Required table/API roles missing';
+  END IF;
+  -- Bounded deployment lock. Briefly blocks chart reads/writes; do not deploy under load.
+  LOCK TABLE public.charts IN ACCESS EXCLUSIVE MODE;
+  SELECT relowner INTO owner_id FROM pg_class
+    WHERE oid=chart AND relkind='r' AND relrowsecurity AND NOT relforcerowsecurity;
+  IF owner_id IS DISTINCT FROM (SELECT oid FROM pg_roles WHERE rolname='postgres') THEN
+    RAISE EXCEPTION 'Unexpected charts owner/kind/RLS/FORCE RLS; inspect first';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE oid IN (anon_id,auth_id)
+    AND (rolsuper OR rolbypassrls OR oid=owner_id)) THEN
+    RAISE EXCEPTION 'API role bypass/ownership found; do not repair with ACL changes';
+  END IF;
+  IF (SELECT array_agg(attname::text ORDER BY attnum) FROM pg_attribute
+      WHERE attrelid=chart AND attnum>0 AND NOT attisdropped) IS DISTINCT FROM all_columns THEN
+    RAISE EXCEPTION 'Expected exact inspected 26-column charts schema';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM (VALUES
+      ('id','uuid'),('user_id','uuid'),('title','text'),('composer','text'),('charter_name','text'),
+      ('difficulty','public.difficulty_type'),('rating','numeric'),('bpm','smallint'),
+      ('music_category','public.music_category'),('description','text'),('status','public.chart_status'),
+      ('package_path','text'),('package_size_mb','numeric'),('cover_path','text'),('strip_path','text'),
+      ('youtube_url','text'),('download_count','integer'),('view_count','integer'),('avg_rating','numeric'),
+      ('review_count','integer'),('avg_community_rating','numeric'),('created_at','timestamp with time zone'),
+      ('updated_at','timestamp with time zone'),('published_at','timestamp with time zone'),
+      ('we_star_level','smallint'),('we_attribute','text')) e(name,typename)
+    LEFT JOIN pg_attribute a ON a.attrelid=chart AND a.attname=e.name AND NOT a.attisdropped
+    WHERE a.atttypid IS DISTINCT FROM to_regtype(e.typename)::oid
+  ) THEN RAISE EXCEPTION 'Column type mismatch'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=chart AND attname IN ('id','user_id') AND NOT attnotnull)
+     OR EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=chart AND NOT convalidated) THEN
+    RAISE EXCEPTION 'Unexpected nullability or unvalidated constraint';
+  END IF;
+  IF (SELECT array_agg(e.enumlabel::text ORDER BY e.enumsortorder) FROM pg_enum e
+      WHERE e.enumtypid=to_regtype('public.difficulty_type')) IS DISTINCT FROM
+      ARRAY['BASIC','ADVANCED','EXPERT','MASTER','ULTIMA','WORLDS_END']::text[] THEN
+    RAISE EXCEPTION 'Unexpected difficulty enum';
+  END IF;
+  -- Ownership checks must remain at the database boundary, not just in the browser.
+  IF (SELECT count(*) FROM pg_policy WHERE polrelid=chart)<>4 OR EXISTS (
+    SELECT 1 FROM (VALUES ('charts_insert_own','a'),('charts_update_own','w'),('charts_delete_own','d')) e(name,cmd)
+    LEFT JOIN pg_policy p ON p.polrelid=chart AND p.polname=e.name
+    WHERE p.oid IS NULL OR NOT p.polpermissive OR p.polcmd::text<>e.cmd
+      OR p.polroles IS DISTINCT FROM ARRAY[auth_id]::oid[]
+      OR (e.cmd IN ('w','d') AND pg_get_expr(p.polqual,p.polrelid) IS DISTINCT FROM '(auth.uid() = user_id)')
+      OR (e.cmd IN ('a','w') AND pg_get_expr(p.polwithcheck,p.polrelid) IS DISTINCT FROM '(auth.uid() = user_id)')
+  ) OR NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid=chart AND polname='charts_select_published'
+    AND polcmd='r' AND polpermissive AND polroles=ARRAY[0::oid] AND polwithcheck IS NULL
+    AND pg_get_expr(polqual,polrelid) = '((status = ''published''::public.chart_status) OR (auth.uid() = user_id))') THEN
+    RAISE EXCEPTION 'Unexpected ownership RLS policies';
+  END IF;
+  IF EXISTS (SELECT 1 FROM (VALUES
+    ('charts_updated_at','public.set_updated_at()',19),
+    ('chart_publish_trigger','public.handle_chart_publish()',23),
+    ('charts_validate_owner_and_files','public.validate_chart_owner_and_files()',23)) e(name,sig,type_bits)
+    LEFT JOIN pg_trigger t ON t.tgrelid=chart AND t.tgname=e.name AND NOT t.tgisinternal
+    WHERE t.oid IS NULL OR t.tgenabled<>'O' OR t.tgfoid IS DISTINCT FROM to_regprocedure(e.sig)::oid
+      OR t.tgtype::integer<>e.type_bits OR t.tgqual IS NOT NULL OR t.tgnargs<>0 OR octet_length(t.tgargs)<>0
+      OR t.tgattr::text<>'' OR t.tgdeferrable OR t.tginitdeferred OR t.tgconstraint<>0 OR t.tgparentid<>0
+      OR t.tgoldtable IS NOT NULL OR t.tgnewtable IS NOT NULL) THEN
+    RAISE EXCEPTION 'Required charts trigger missing/disabled/changed';
+  END IF;
+  IF EXISTS (SELECT 1 FROM (VALUES
+    ('public.reviews','reviews_update_chart','public.update_chart_rating()'),
+    ('public.community_ratings','cr_update_chart','public.update_community_rating()')) e(rel,name,sig)
+    LEFT JOIN pg_trigger t ON t.tgrelid=to_regclass(e.rel) AND t.tgname=e.name AND NOT t.tgisinternal
+    WHERE t.oid IS NULL OR t.tgenabled<>'O' OR t.tgfoid IS DISTINCT FROM to_regprocedure(e.sig)::oid
+      OR t.tgtype::integer<>29 OR t.tgqual IS NOT NULL OR t.tgnargs<>0 OR octet_length(t.tgargs)<>0
+      OR t.tgattr::text<>'' OR t.tgdeferrable OR t.tginitdeferred OR t.tgconstraint<>0 OR t.tgparentid<>0
+      OR t.tgoldtable IS NOT NULL OR t.tgnewtable IS NOT NULL) THEN
+    RAISE EXCEPTION 'Statistics trigger attachment/event/condition guard failed';
+  END IF;
+  -- Five approved constraints, including exact CHECK/PK definitions and FK catalog semantics.
+  IF (SELECT count(*) FROM pg_constraint WHERE conrelid=chart)<>5 OR EXISTS (
+    SELECT 1 FROM (VALUES
+      ('charts_pkey','p',ARRAY['id']::text[],true,'4c6419b3704337bbfe50f018842a9ad3'),
+      ('charts_rating_check','c',ARRAY['difficulty','rating']::text[],false,'ff3e7c86fb144615ec3b370e61af6801'),
+      ('charts_we_metadata_check','c',ARRAY['difficulty','rating','we_star_level','we_attribute']::text[],false,'afc3bf8072a33c23ef90ad2aa242713a'),
+      ('charts_user_id_fkey','f',ARRAY['user_id']::text[],true,NULL),
+      ('charts_user_id_fkey1','f',ARRAY['user_id']::text[],true,NULL)) e(name,type,cols,noinherit,definition_hash)
+    LEFT JOIN pg_constraint k ON k.conrelid=chart AND k.conname=e.name
+    WHERE k.oid IS NULL OR k.contype::text<>e.type OR NOT k.convalidated OR k.condeferrable OR k.condeferred
+      OR k.connoinherit<>e.noinherit OR NOT k.conislocal OR k.coninhcount<>0
+      OR ARRAY(SELECT a.attname::text FROM unnest(k.conkey) WITH ORDINALITY v(num,ord)
+        JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=v.num ORDER BY v.ord) IS DISTINCT FROM e.cols
+      OR (e.definition_hash IS NOT NULL AND md5(pg_get_constraintdef(k.oid,false)) IS DISTINCT FROM e.definition_hash)
+      OR (e.type='f' AND (k.confrelid IS DISTINCT FROM to_regclass(CASE e.name WHEN 'charts_user_id_fkey' THEN 'auth.users' ELSE 'public.profiles' END)::oid
+        OR ARRAY(SELECT a.attname::text FROM unnest(k.confkey) WITH ORDINALITY v(num,ord)
+          JOIN pg_attribute a ON a.attrelid=k.confrelid AND a.attnum=v.num ORDER BY v.ord) IS DISTINCT FROM ARRAY['id']::text[]
+        OR k.confupdtype<>'a' OR k.confdeltype<>'c' OR k.confmatchtype<>'s'
+        OR k.conpfeqop IS DISTINCT FROM ARRAY['=(uuid,uuid)'::regoperator::oid]
+        OR k.conppeqop IS DISTINCT FROM ARRAY['=(uuid,uuid)'::regoperator::oid]
+        OR k.conffeqop IS DISTINCT FROM ARRAY['=(uuid,uuid)'::regoperator::oid]))
+  ) THEN RAISE EXCEPTION 'Required Constraint definition/column/FK guard failed'; END IF;
+  IF current_setting('session_replication_role')<>'origin' THEN
+    RAISE EXCEPTION 'Unexpected execution mode; do not change replication configuration automatically';
+  END IF;
+  -- Pin inspected definitions. A formatting/version/customization mismatch stops, never overwrites.
+  FOR function_row IN SELECT * FROM (VALUES
+    ('public.set_updated_at()',false,'8cbef02c453db42177dbdc960895b4dd'),
+    ('public.handle_chart_publish()',false,'af86bf9eeaddc784586869e8500e5845'),
+    ('public.validate_chart_owner_and_files()',false,'f4c4516aea7e6eb5a59ef6869ce2342c'),
+    ('public.update_chart_rating()',true,'af71675d63273626d3976e08f7e34654'),
+    ('public.update_community_rating()',true,'9353ca137960acc4676db02a5eb14425'),
+    ('public.record_chart_view(uuid)',true,'059bca7addc89a9f6b9799e462524155'),
+    ('public.increment_view(uuid)',true,'5f8db1447fa4ad0abdbff72a0d1bcb51'),
+    ('public.record_chart_download(uuid)',true,'879ca76c3468cebfdf17a9079e106a89')) v(sig,definer,expected_md5)
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(function_row.sig)
+      AND p.proowner=owner_id AND p.prosecdef=function_row.definer
+      AND md5(pg_get_functiondef(p.oid))=function_row.expected_md5) THEN
+      RAISE EXCEPTION 'Function guard failed for %; review instead of overwriting',function_row.sig;
+    END IF;
+  END LOOP;
+  -- No shared parent roles are modified. Reject SET ROLE escalation paths first.
+  FOR role_row IN SELECT oid,rolname FROM pg_roles WHERE oid IN (anon_id,auth_id) LOOP
+    IF has_schema_privilege(role_row.oid,'public','CREATE') THEN
+      RAISE EXCEPTION 'API role can create public objects; separate SECURITY DEFINER review required';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles parent WHERE parent.oid<>role_row.oid
+      AND pg_has_role(role_row.oid,parent.oid,'SET') AND (
+        parent.rolsuper OR parent.rolbypassrls OR parent.oid=owner_id OR EXISTS (
+          SELECT 1 FROM pg_attribute a WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped
+          AND (has_column_privilege(parent.oid,chart,a.attnum,'INSERT')
+            OR has_column_privilege(parent.oid,chart,a.attnum,'UPDATE'))))) THEN
+      RAISE EXCEPTION 'API SET ROLE write/escalation path; independent role review required';
+    END IF;
+  END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM (
+      SELECT x.* FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) x WHERE c.oid=chart
+      UNION ALL
+      SELECT x.* FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x
+        WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped
+    ) acl WHERE grantee IN (0,anon_id,auth_id) AND privilege_type IN ('INSERT','UPDATE')
+      AND (is_grantable OR grantor<>owner_id)
+  ) THEN RAISE EXCEPTION 'Delegated/grant-option writes found; RESTRICT-only plan needs separate review'; END IF;
+
+  -- Canonical ACL protocol: one JSON array per entry, C-sorted, LF-separated, no trailing LF.
+  -- Includes every grantor/grantee/privilege/option, table and column, not only API writes.
+  SELECT encode(sha256(convert_to(coalesce(string_agg(line,E'\n' ORDER BY line COLLATE "C"),''),'UTF8')),'hex')
+  INTO actual_acl_sha256 FROM (
+    SELECT jsonb_build_array('table'::text,NULL::text,pg_get_userbyid(x.grantor)::text,
+      CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text AS line
+    FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid=chart
+    UNION ALL
+    SELECT jsonb_build_array('column',a.attname::text,pg_get_userbyid(x.grantor)::text,
+      CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text
+    FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x
+    WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped
+  ) entries;
+  IF actual_acl_sha256 IS DISTINCT FROM expected_acl_sha256 THEN
+    RAISE EXCEPTION 'Approved ACL baseline mismatch for %; no automatic re-baselining',deployment_environment;
+  END IF;
+
+  SELECT jsonb_build_object('table_acl',c.relacl,'column_acl',
+    (SELECT jsonb_agg(jsonb_build_object('column',a.attname,'acl',a.attacl) ORDER BY a.attnum)
+     FROM pg_attribute a WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped)) INTO before_acl
+  FROM pg_class c WHERE c.oid=chart;
+  -- Full approved baseline was compared above; this notice is evidence only.
+  RAISE NOTICE 'charts pre-change ACL md5: %',md5(before_acl::text);
+  SELECT jsonb_agg(v ORDER BY v::text) INTO before_other_acl FROM (
+    SELECT jsonb_build_object('scope','table','grantor',x.grantor,'grantee',x.grantee,'privilege',x.privilege_type,'option',x.is_grantable) v
+    FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) x WHERE c.oid=chart
+      AND NOT(x.grantee IN (0,anon_id,auth_id) AND x.privilege_type IN ('INSERT','UPDATE'))
+    UNION ALL
+    SELECT jsonb_build_object('scope',a.attname,'grantor',x.grantor,'grantee',x.grantee,'privilege',x.privilege_type,'option',x.is_grantable)
+    FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped
+      AND NOT(x.grantee IN (0,anon_id,auth_id) AND x.privilege_type IN ('INSERT','UPDATE'))
+  ) keep;
+  SELECT jsonb_build_object('class',to_jsonb(c)-'relacl',
+    'attributes',(SELECT jsonb_agg(to_jsonb(a)-'attacl' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped),
+    'defaults',(SELECT jsonb_agg(to_jsonb(d) ORDER BY d.adnum) FROM pg_attrdef d WHERE d.adrelid=chart),
+    'policies',(SELECT jsonb_agg(to_jsonb(p) ORDER BY p.oid) FROM pg_policy p WHERE p.polrelid=chart),
+    'constraints',(SELECT jsonb_agg(to_jsonb(k) ORDER BY k.oid) FROM pg_constraint k WHERE k.conrelid=chart),
+    'triggers',(SELECT jsonb_agg(to_jsonb(t) ORDER BY t.oid) FROM pg_trigger t WHERE t.tgrelid IN(chart,to_regclass('public.reviews'),to_regclass('public.community_ratings'))),
+    'roles',(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.oid) FROM pg_roles r WHERE r.rolname IN('anon','authenticated','postgres','service_role')),
+    'execution_mode',current_setting('session_replication_role'),
+    'row_security',current_setting('row_security')) INTO before_guard
+  FROM pg_class c WHERE c.oid=chart;
+  SELECT jsonb_agg(jsonb_build_object('role',r.oid,'column',a.attnum,'select',has_column_privilege(r.oid,chart,a.attnum,'SELECT'),
+      'delete',has_table_privilege(r.oid,chart,'DELETE')) ORDER BY r.oid,a.attnum) INTO before_select_delete
+    FROM pg_roles r CROSS JOIN pg_attribute a WHERE r.oid IN(anon_id,auth_id)
+    AND a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped;
+
+  SELECT string_agg(format('%I',x),',') INTO column_list FROM unnest(all_columns) x;
+  REVOKE INSERT, UPDATE ON public.charts FROM PUBLIC, anon, authenticated RESTRICT;
+  EXECUTE format('REVOKE INSERT (%s), UPDATE (%s) ON public.charts FROM PUBLIC, anon, authenticated RESTRICT',column_list,column_list);
+  GRANT INSERT (user_id,title,composer,charter_name,difficulty,rating,bpm,music_category,description,status,
+    package_path,package_size_mb,cover_path,strip_path,youtube_url,we_star_level,we_attribute) ON public.charts TO authenticated;
+  GRANT UPDATE (title,composer,charter_name,difficulty,rating,bpm,music_category,description,status,
+    package_path,package_size_mb,cover_path,strip_path,youtube_url,we_star_level,we_attribute) ON public.charts TO authenticated;
+
+  FOR role_row IN SELECT oid,rolname FROM pg_roles WHERE oid IN(anon_id,auth_id) LOOP
+    IF has_table_privilege(role_row.oid,chart,'INSERT') OR has_table_privilege(role_row.oid,chart,'UPDATE') THEN
+      RAISE EXCEPTION 'Inherited/table write remains; rolling back all ACL changes';
+    END IF;
+    FOR attr IN SELECT attnum,attname::text AS name FROM pg_attribute WHERE attrelid=chart AND attnum>0 AND NOT attisdropped LOOP
+      IF has_column_privilege(role_row.oid,chart,attr.attnum,'INSERT') IS DISTINCT FROM
+          (role_row.oid=auth_id AND attr.name=ANY(insert_columns))
+        OR has_column_privilege(role_row.oid,chart,attr.attnum,'UPDATE') IS DISTINCT FROM
+          (role_row.oid=auth_id AND attr.name=ANY(update_columns))
+        OR has_column_privilege(role_row.oid,chart,attr.attnum,'INSERT WITH GRANT OPTION')
+        OR has_column_privilege(role_row.oid,chart,attr.attnum,'UPDATE WITH GRANT OPTION') THEN
+        RAISE EXCEPTION 'Effective column privilege mismatch; rolling back';
+      END IF;
+    END LOOP;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) x
+      WHERE c.oid=chart AND x.grantee=0 AND x.privilege_type IN('INSERT','UPDATE'))
+     OR EXISTS (SELECT 1 FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x
+      WHERE a.attrelid=chart AND x.grantee=0 AND x.privilege_type IN('INSERT','UPDATE')) THEN
+    RAISE EXCEPTION 'PUBLIC write ACL remains';
+  END IF;
+  SELECT jsonb_agg(v ORDER BY v::text) INTO after_other_acl FROM (
+    SELECT jsonb_build_object('scope','table','grantor',x.grantor,'grantee',x.grantee,'privilege',x.privilege_type,'option',x.is_grantable) v
+    FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) x WHERE c.oid=chart
+      AND NOT(x.grantee IN (0,anon_id,auth_id) AND x.privilege_type IN ('INSERT','UPDATE'))
+    UNION ALL
+    SELECT jsonb_build_object('scope',a.attname,'grantor',x.grantor,'grantee',x.grantee,'privilege',x.privilege_type,'option',x.is_grantable)
+    FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped
+      AND NOT(x.grantee IN (0,anon_id,auth_id) AND x.privilege_type IN ('INSERT','UPDATE'))
+  ) keep;
+  SELECT jsonb_build_object('class',to_jsonb(c)-'relacl',
+    'attributes',(SELECT jsonb_agg(to_jsonb(a)-'attacl' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped),
+    'defaults',(SELECT jsonb_agg(to_jsonb(d) ORDER BY d.adnum) FROM pg_attrdef d WHERE d.adrelid=chart),
+    'policies',(SELECT jsonb_agg(to_jsonb(p) ORDER BY p.oid) FROM pg_policy p WHERE p.polrelid=chart),
+    'constraints',(SELECT jsonb_agg(to_jsonb(k) ORDER BY k.oid) FROM pg_constraint k WHERE k.conrelid=chart),
+    'triggers',(SELECT jsonb_agg(to_jsonb(t) ORDER BY t.oid) FROM pg_trigger t WHERE t.tgrelid IN(chart,to_regclass('public.reviews'),to_regclass('public.community_ratings'))),
+    'roles',(SELECT jsonb_agg(to_jsonb(r) ORDER BY r.oid) FROM pg_roles r WHERE r.rolname IN('anon','authenticated','postgres','service_role')),
+    'execution_mode',current_setting('session_replication_role'),
+    'row_security',current_setting('row_security')) INTO after_guard
+  FROM pg_class c WHERE c.oid=chart;
+  SELECT jsonb_agg(jsonb_build_object('role',r.oid,'column',a.attnum,'select',has_column_privilege(r.oid,chart,a.attnum,'SELECT'),
+      'delete',has_table_privilege(r.oid,chart,'DELETE')) ORDER BY r.oid,a.attnum) INTO after_select_delete
+    FROM pg_roles r CROSS JOIN pg_attribute a WHERE r.oid IN(anon_id,auth_id)
+    AND a.attrelid=chart AND a.attnum>0 AND NOT a.attisdropped;
+  IF before_other_acl IS DISTINCT FROM after_other_acl OR before_guard IS DISTINCT FROM after_guard
+      OR before_select_delete IS DISTINCT FROM after_select_delete THEN
+    RAISE EXCEPTION 'Non-target ACL, SELECT/DELETE, schema, policy or trigger changed; rolling back';
+  END IF;
+END
+$draft$;
+COMMIT;

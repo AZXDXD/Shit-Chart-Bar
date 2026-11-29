@@ -1,77 +1,77 @@
-# 本次應執行的檔案
+# 資料庫初始化與已部署 SQL 原始碼
 
-`initialize-backend.sql` 是 A：首次初始化。尚未到 Supabase 執行。
-`schema.sql` 是歷史完整初始化草案；`creator-studio.sql` 是 B：舊部署的升級 migration。
-本次只執行 A，不要另外執行 schema.sql / creator-studio.sql / fix-auth-profile-trigger.sql。
+目前正式前端版本：`scb-ui-cf006dfd6295`，網站基準 commit `26d6fe1`。
+本文件只整理資料庫原始碼與歷史相依順序，不授權執行任何 SQL。
 
-## 實際前端對應
+## 既有 Production／Staging
 
-| 程式 | 相依物件 |
-| --- | --- |
-| js/auth.js | profiles，以 Auth UUID 查詢 |
-| js/pages/charter_studio.js | charts、profiles、tags、chart_tags |
-| js/api.js | 上述四表，加 chart_tag_votes、reviews、review_helpful、favorites、downloads、community_ratings；search_charts / increment_view RPC |
-| js/storage.js | chart-packages、cover-art、chart-strips、avatars |
-| js/package-validation.js | 檢查 ZIP 內 .ugc、音源與封面，不另上傳 UGC / audio |
-| js/pages/index.js、js/pages/chart-download.js | 點擊下載時重新讀取譜面資料，再取得短效 signed URL |
+初始化、七支歷史升級及下列六個安全／公開玩家更新均已手動部署。
+**不得重跑 initialize-backend.sql、歷史 migration 或本目錄參考檔，不得執行 db reset。**
+沒有為了本次 Git 同步修改資料庫，也沒有修補或偽造 Supabase migration ledger。
+GitHub Pages 的網站檔案與本文件發布前完全相同；Git 同步不等於資料庫部署。
 
-四張核心表加六张現有 API 相依表，總共十張。不建立 submissions / creators。
-附加表沿用原 schema 與 API 命名，用於評論、收藏、下載記錄、標籤投票、難度投票。
-只有 tags 插入預設選項；不插入範例 charts、評論、收藏或下載。
+## 全新隔離環境的歷史起點（不是目前完整安全 schema）
 
-charts.user_id 同時直接 REFERENCES auth.users(id) 並 REFERENCES profiles(id)。
-前者符合 Auth UUID 擁有者要求，後者保留 getChart 的 profiles:user_id PostgREST 關聯。
-檔案欄位 package_path / cover_path / strip_path 與前端一致，沒有自行增加 audio_file_url。
+1. 確認全新、空白的獨立 Supabase 專案及受管 Auth／Storage 物件；不得複製正式帳號或資料。
+2. 經另行審查與核准後，`initialize-backend.sql` 只初始化一次；不要再執行 `schema.sql`、
+   `creator-studio.sql` 或 `fix-auth-profile-trigger.sql`。它們是替代／歷史路徑，不能重疊套用。
+3. 七支歷史 SQL 的相依順序如下，不能只按檔名排序：
 
-## 首次初始化內容
+1. `migrations/20261006_custom_chart_tags.sql`
+2. `migrations/20261006_chart_tag_autocomplete.sql`
+3. `migrations/20261006_chart_views_review_reactions.sql`
+4. `migrations/20261007_add_basic_advanced_difficulties.sql`
+5. `migrations/20261007_unique_chart_downloads.sql`
+6. `migrations/20261007_worlds_end_chart_metadata.sql`
+7. `migrations/20261008_multi_difficulty_search.sql`
 
-- transaction 中先檢查十張表、四個 buckets 與 profile trigger 是否已存在。
-  有衝突就停止，不覆蓋；其他同名 types / functions 也會使 CREATE 失敗並 rollback。
-- profiles 的新增 / 更新只允許 auth.uid() = id；公開創作者資料可讀。
-  is_verified 不授予前端 INSERT / UPDATE 權限。
-- charts 公開已發布作品；擁有者可讀自己的全部狀態。新增、更新、刪除只限自己。
-  UPDATE 有 USING 與 WITH CHECK；另有不可轉移 user_id 的 trigger。
-  前端只能寫入 metadata / paths，不能寫入計數與平均評分。
-- chart_tags 的寫入檢查 charts 擁有者，SELECT 隨 charts RLS 可見性。
-- 其他六表沿用評論、收藏、下載及投票政策與必要 GRANT。
-- chart-packages 是 private；cover-art、avatars、chart-strips 是 public。
-  圖片 SELECT 可公開讀。遊玩包 SELECT 僅擁有者或 package_path 精確對應已發布譜面可讀。
-  訪客也可取得已發布遊玩包的 signed URL；其他人的草稿與未關聯的包不可讀或簽署。
-  INSERT / UPDATE / DELETE 只允許 authenticated 自己 UUID 的第一層資料夾。
-  前端 paths 是 user-id/chart-id/package.zip、user-id/chart-id/cover.ext、
-  user-id/chart-id/strip.ext、user-id/avatar-uuid.ext，均與 foldername(name)[1] 一致。
-  存入 charts 的 package_path 還需符合自己的 UUID 與當張 chart UUID。
-- on_auth_user_created 只在 INSERT auth.users 後執行，兼容 Google / Discord metadata，
-  ON CONFLICT DO NOTHING，不會因重新登入覆蓋自訂身份。
-- 一次回填現有 Auth 帳號缺少的 profiles，不更動 Auth 帳號本身。
-- profiles_updated_at / charts_updated_at / reviews_updated_at 自動更新時間；
-  chart_publish_trigger 設發布時間；reviews_update_chart / downloads_count_trigger /
-  cr_update_chart 更新統計；charts_validate_owner_and_files 檢查擁有者及檔案路徑。
-- search_charts 保留前端 RPC 參數，補回原草案漏掉的 package_path；
-  increment_view 僅更新已發布作品，明確授予兩個 RPC 呼叫權限。
+- custom_chart_tags 必須先於 chart_tag_autocomplete。pg_trgm 由 autocomplete 升級安裝於
+  extensions；需先確認擴充套件可用、安裝角色及 opclass schema，不能自行更改現有 extension。
+- BASIC／ADVANCED 的 ENUM 新增必須提交後，才執行會使用新增值的後續 SQL；即使以交易包住
+  原兩句 ALTER TYPE，也必須先 COMMIT，不能把所有檔案包成同一個未提交的大交易。
+- 唯一下載升級先於 WORLD'S END；WORLD'S END 先於 multi_difficulty_search。
+- 這些歷史檔名有重複日期前綴，不能當成已建立唯一版本 ledger 的 CLI migration 集合。
+  **不要對這份歷史目錄直接執行 supabase db push，也不要重新命名已部署檔案來迫使它重跑。**
+- 歷史升級可能正規化標籤、去除重複下載等資料；它們不是可對既有資料安全重複執行的 SQL。
 
-## 前端與測試
+完成歷史基線後先停止，不登入／開放前端。此時尚缺私人 profile SELECT 限制、名稱防護、
+安全初始化與其他下列安全升級，不能把初始政策當作目前正式站的安全設定。
 
-這次不改資料表、欄位或 buckets 命名，也沒有更動 OAuth 或建立第二個 Supabase client。
-下載程式已配合 private bucket 修改：不產生 package 的 public URL；下載時依真實 chart id
-重新查詢 status / user_id / package_path，再以原 Supabase client 建立 60 秒 signed URL。
-Storage RLS 是最終權限檢查，直接改 request 也不能簽署別人的草稿。
-signed URL 是有效期限內可分享的 bearer link；作品下架、登出或改 policy 後，
-已簽發的 URL 仍可能有效至 60 秒到期。新请求則依當時的狀態檢查。
-目前 index.html 仍是原本 demo 探索頁，未載入 js/pages/index.js；本次不擴大重建首頁。
-實際訪客下載可使用 chart_detail.html?id=<真實 UUID> 的原下載按鈕。
-目前投稿、管理與身份頁程式可以對應此初始化結構。
-SQL 不會驗證 ZIP 中的實際內容；目前檔案內容檢查仍在前端。
-建立相依表不代表原本其他頁面的 demo UI 自動接通真實資料。
-原 API 的 helpful vote 使用 supabase.sql，並非本次 SQL 可修復的前端問題，需另行修改才可完整啟用該互動。
+## 已部署的安全與公開玩家更新：僅供原始碼參考
 
-本機已核對所有 API table / bucket 名稱、RLS / GRANT / trigger 宣告，並跑前端回歸測試。
-沒有本機 PostgreSQL / Supabase 環境，所以未做真正 SQL 執行或線上 RLS 驗證。
+六個檔案放在 `manual-history/public-player/`，副檔名刻意為 `.sql.reference`，
+**不在 supabase/migrations、不會被 Supabase CLI 自動排程執行，也不提供自動重播入口。**
+原文與經部署檔案逐位元一致；同目錄 .gitattributes 禁止 Git 自動轉換換行，以保留指紋。
+原檔內的「尚未部署」等註解是保留的歷史原文，不是目前重新執行指令。
 
-確認後在 Supabase SQL Editor 貼入 initialize-backend.sql 整份執行。
-成功後執行 inspect-creator-backend.sql，並以兩個實際帳號測試投稿 / 管理 / profile 與越權阻擋。
-額外測試 private package：原 public URL 不可讀；訪客和第二帳號不能直接下載或簽署草稿；
-擁有者可下載自己的草稿；發布後訪客可下載；下架後不可建立新下載連結；已發連結過期後不可用。
-直接對另一個 UUID 資料夾 INSERT / UPDATE / DELETE 必須被拒絕。
-Supabase Storage 全域上傳限制若小於前端 100 MB，需配合調整前端限制或專案可用設定。
-不需變更 Google / Discord provider、OAuth callback 或 redirect allowlist。
+| 歷史順序 | 參考原始碼 | 原始 SHA-256（未轉換換行） |
+|---|---|---|
+| 1 | [01-charts-acl.sql.reference](manual-history/public-player/01-charts-acl.sql.reference) | `362d066e7e6db0267d8df10078eefc551b40ea7551281f2bab4af94b4fe25f0c` |
+| 2 | [02-download-null-status.sql.reference](manual-history/public-player/02-download-null-status.sql.reference) | `349680b07bff39ce86bb7a67733597c709d042d627b551ec2314da9a572c89c0` |
+| 3 | [03-public-player.sql.reference](manual-history/public-player/03-public-player.sql.reference) | `b0fa8cca423e5c945ecad067e89cf8ce7725486ea404e9c06beb1435305d3e78` |
+| 4 | [04-profiles-public-select.sql.reference](manual-history/public-player/04-profiles-public-select.sql.reference) | `3ef8da495c87b14711a28da03931af2cc3e4cb429cfba5bb53d3065270b9216b` |
+| 5 | [05-public-names-initializer-v2.sql.reference](manual-history/public-player/05-public-names-initializer-v2.sql.reference) | `fe6d8d1225fc245be16a3ddbc8c5099491f0fc37a7172d617e59a0847512a69f` |
+| 6 | [06-public-chart-statistics.sql.reference](manual-history/public-player/06-public-chart-statistics.sql.reference) | `58fa0802182cfae277ae4fcd91ed9def5997041ea0dcceb273b486f2cdad9958` |
+
+相依關係：Charts 最小寫入權限先於下載 NULL status 修正；公開玩家 schema 先於 Profiles
+12 欄 SELECT 白名單；白名單先於公開名稱／Auth 初始化 v2；名稱 v2 先於最新公開排序／統計。
+較晚的升級會有意改變較早的函式指紋，因此不能在新狀態重用早期指紋 guard 或 postflight。
+
+這些原始碼綁定當時核准的結構、角色、函式與 ACL 基線。即使新建環境跑完七支歷史 SQL，
+仍不能假設其角色／授權與當時 Production 完全一致而直接執行參考檔。
+如需完整建立新環境，必須另行以其實際 schema／角色／ACL 審查後續升級；不得修改期望值來
+強迫通過，不得搬移正式資料，也不得把參考檔改名放入自動 migration 目錄。
+
+## 保留的安全契約
+
+- 公開玩家 RPC 僅列已發布且 caller RLS 可見的譜面；收藏受玩家公開開關控制。
+- 公開統計不暴露收藏者、瀏覽者或下載者身分；公開收藏數不含私人收藏。
+- Profiles 只公開必要 12 欄；provider、provider_id、created_at、updated_at 不對一般 API 公開。
+- 系統統計欄位不能由一般帳號直接寫入，不能轉移譜面 user_id；不恢復整表過度授權。
+- 保留名稱隱私、初始化 v2、交易 guard、owner／EXECUTE 與 private chart-packages 保護。
+- 本文件不是測試報告。首次 OAuth、真實大量跨頁及其他尚未驗證情境，不能因原始碼歸檔視為通過。
+
+## 原始碼整理的排除範圍
+
+不提交測試資料／帳號清單、CSV、稽核快照、測試報告、憑證、環境設定、本機 Python／瀏覽器
+環境及快取。其餘本機草案與測試工具不代表已核准部署，不整批加入版本控制。

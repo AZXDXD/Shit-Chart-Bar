@@ -1,0 +1,66 @@
+-- FINAL LOCAL PRODUCTION PREPARATION wnjmtgefhgoshgmxmxbd. Manual execution requires separate approval.
+-- Confirm Dashboard project identity. This SQL does not establish server Project Ref.
+-- INDEPENDENT DRAFT. Run only AFTER the approved environment ACL draft + its postflight.
+-- Changes one predicate in one existing function; no grants, data or schema changes.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
+SET LOCAL search_path=pg_catalog;
+DO $null_status_fix$
+DECLARE
+  fn oid := to_regprocedure('public.record_chart_download(uuid)');
+  original_definition text;
+  replacement_definition text;
+  before_metadata jsonb;
+  after_metadata jsonb;
+  acl_sha256 text;
+  needle text := 'chart_status <> ''published''';
+  replacement text := 'chart_status IS DISTINCT FROM ''published''';
+  expected_patched_md5 text := 'dc83750296f0a0ec3b3509e82a2edc6f';
+BEGIN
+  IF current_user<>'postgres' OR session_user<>'postgres' OR fn IS NULL THEN
+    RAISE EXCEPTION 'Expected postgres owner and existing download function';
+  END IF;
+  IF current_setting('server_version_num')::integer NOT BETWEEN 170000 AND 179999 THEN
+    RAISE EXCEPTION 'Expected PostgreSQL 17';
+  END IF;
+  SELECT encode(sha256(convert_to(coalesce(string_agg(line,E'\n' ORDER BY line COLLATE "C"),''),'UTF8')),'hex')
+  INTO acl_sha256 FROM (
+    SELECT jsonb_build_array('table'::text,NULL::text,pg_get_userbyid(x.grantor)::text,
+    CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text AS line
+    FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x WHERE c.oid=to_regclass('public.charts')
+    UNION ALL SELECT jsonb_build_array('column',a.attname::text,pg_get_userbyid(x.grantor)::text,
+    CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END,x.privilege_type,x.is_grantable)::text
+    FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) x WHERE a.attrelid=to_regclass('public.charts') AND a.attnum>0 AND NOT a.attisdropped
+  ) entries;
+  IF acl_sha256 IS DISTINCT FROM '1830d3aebaa800cdb1299c151cbaddc788819e37b33d27b3c8c913ea249df5b6' THEN
+    RAISE EXCEPTION 'ACL correction must be applied and verified first';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=fn AND p.proowner=(SELECT oid FROM pg_roles WHERE rolname='postgres')
+    AND p.prosecdef AND p.prorettype='integer'::regtype AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+    AND p.proconfig=ARRAY['search_path=""']::text[] AND md5(pg_get_functiondef(p.oid))='879ca76c3468cebfdf17a9079e106a89') THEN
+    RAISE EXCEPTION 'Original download function owner/mode/path/result/fingerprint mismatch';
+  END IF;
+  IF NOT has_function_privilege('anon',fn,'EXECUTE') OR NOT has_function_privilege('authenticated',fn,'EXECUTE')
+    OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x
+      WHERE p.oid=fn AND x.grantee=0 AND x.privilege_type='EXECUTE') THEN
+    RAISE EXCEPTION 'Unexpected RPC execution ACL';
+  END IF;
+  SELECT pg_get_functiondef(p.oid),to_jsonb(p)-'prosrc' INTO original_definition,before_metadata FROM pg_proc p WHERE p.oid=fn;
+  IF (length(original_definition)-length(replace(original_definition,needle,'')))/length(needle)<>1
+     OR expected_patched_md5='UNPINNED' THEN
+    RAISE EXCEPTION 'Expected one exact predicate and a reviewed patched fingerprint';
+  END IF;
+  replacement_definition:=replace(original_definition,needle,replacement);
+  IF md5(replacement_definition) IS DISTINCT FROM expected_patched_md5 THEN
+    RAISE EXCEPTION 'Reviewed replacement definition mismatch';
+  END IF;
+  EXECUTE replacement_definition;
+  SELECT to_jsonb(p)-'prosrc' INTO after_metadata FROM pg_proc p WHERE p.oid=fn;
+  IF before_metadata IS DISTINCT FROM after_metadata
+    OR md5(pg_get_functiondef(fn)) IS DISTINCT FROM expected_patched_md5 THEN
+    RAISE EXCEPTION 'Function metadata/ACL or patched definition changed unexpectedly; rolling back';
+  END IF;
+END
+$null_status_fix$;
+COMMIT;

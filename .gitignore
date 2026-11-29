@@ -7,3 +7,20 @@ node_modules/
 test-results/
 playwright-report/
 .deployment-check.cjs
+
+# Private/local development artifacts; never publish credentials or evidence.
+audit-evidence/
+*.local.json
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.csv
+*.tsv
+*.har
+*.p12
+*.pfx
+*.crt
+*.cer
+*.tmp
+*.log

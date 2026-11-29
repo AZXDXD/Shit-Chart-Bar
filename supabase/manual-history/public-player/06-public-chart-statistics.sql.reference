@@ -1,0 +1,130 @@
+-- NOT DEPLOYED. Review 01-preflight-readonly.sql before manually executing.
+-- Only new public aggregates and a same-signature public_player_charts update.
+BEGIN;
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
+SET LOCAL search_path=pg_catalog;
+DO $preflight$
+DECLARE p record; r text; col text;
+BEGIN
+  IF current_user<>'postgres' OR session_user<>'postgres' THEN
+    RAISE EXCEPTION 'Expected reviewed SQL Editor postgres role';
+  END IF;
+  SELECT * INTO p FROM pg_catalog.pg_proc WHERE oid=pg_catalog.to_regprocedure(
+    'public.public_player_charts(uuid,text,integer,text,text[],numeric,numeric,integer,text,boolean,boolean,text,integer)');
+  IF p.oid IS NULL OR p.prosecdef OR p.proowner<>(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='postgres')
+    OR p.provolatile<>'s' OR p.proconfig IS DISTINCT FROM ARRAY['search_path=""']::text[]
+    OR pg_catalog.md5(pg_catalog.replace(pg_catalog.pg_get_functiondef(p.oid),E'\r\n',E'\n'))<>'04244799ad0807b7bc8579c57dc1921a'
+  THEN RAISE EXCEPTION 'Player RPC drift: stop; never re-pin automatically'; END IF;
+  IF pg_catalog.to_regprocedure('public.public_chart_statistics(uuid[])') IS NOT NULL
+    OR EXISTS (SELECT 1 FROM pg_catalog.pg_proc WHERE pronamespace='public'::regnamespace AND proname='public_chart_statistics')
+  THEN RAISE EXCEPTION 'Statistics name already exists; do not overwrite'; END IF;
+  IF NOT coalesce((SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.charts'::regclass),false)
+    OR NOT coalesce((SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.favorites'::regclass),false)
+    OR NOT coalesce((SELECT reloptions @> ARRAY['security_barrier=true'] FROM pg_catalog.pg_class WHERE oid='public.player_public_favorites'::regclass),false)
+    OR NOT coalesce((SELECT reloptions @> ARRAY['security_invoker=true'] FROM pg_catalog.pg_class WHERE oid='public.player_favorite_visible_charts'::regclass),false)
+    OR NOT coalesce((SELECT reloptions @> ARRAY['security_invoker=true'] FROM pg_catalog.pg_class WHERE oid='public.player_favorite_visible_profiles'::regclass),false)
+  THEN RAISE EXCEPTION 'Required existing RLS/view boundary differs'; END IF;
+  IF (SELECT pg_catalog.md5(pg_catalog.pg_get_viewdef('public.player_public_favorites'::regclass,true))) IS DISTINCT FROM '4d5f31e39be11f1f3dfea114e98c03ab'
+    OR (SELECT pg_catalog.md5(pg_catalog.pg_get_viewdef('public.player_favorite_visible_charts'::regclass,true))) IS DISTINCT FROM 'bb18004242cb30bb936b4ad857ca3e3a'
+    OR (SELECT pg_catalog.md5(pg_catalog.pg_get_viewdef('public.player_favorite_visible_profiles'::regclass,true))) IS DISTINCT FROM '2ab3bd00d18bca98c9b012bebdc3698e'
+  THEN RAISE EXCEPTION 'Existing public favorite view definition drift'; END IF;
+  FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_roles WHERE rolname=r AND NOT rolsuper AND NOT rolbypassrls)
+      OR NOT pg_catalog.has_function_privilege(r,p.oid,'EXECUTE')
+      OR NOT pg_catalog.has_table_privilege(r,'public.player_public_favorites','SELECT') THEN
+      RAISE EXCEPTION 'API role/execute/view prerequisites differ'; END IF;
+    FOREACH col IN ARRAY ARRAY['id','status','avg_rating','review_count','download_count','view_count','avg_community_rating'] LOOP
+      IF NOT pg_catalog.has_column_privilege(r,'public.charts',col,'SELECT') THEN
+        RAISE EXCEPTION 'Missing existing chart read grant: %.%',r,col;
+      END IF;
+    END LOOP;
+  END LOOP;
+END $preflight$;
+
+-- SECURITY INVOKER: c obeys caller RLS; only published chart aggregates returned.
+-- Favorites are counted from the EXISTING opt-in security-barrier view, never
+-- the raw favorites table. No ledger user IDs or private-favorite counts leave.
+CREATE FUNCTION public.public_chart_statistics(chart_ids uuid[])
+RETURNS TABLE(id uuid,avg_rating numeric,review_count integer,download_count integer,
+  view_count integer,avg_community_rating numeric,favorite_count bigint)
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+AS $statistics$
+BEGIN
+  IF chart_ids IS NULL OR pg_catalog.cardinality(chart_ids)>100
+    OR pg_catalog.array_ndims(chart_ids)>1
+    OR EXISTS(SELECT 1 FROM pg_catalog.unnest(chart_ids) x WHERE x IS NULL) THEN
+    RAISE EXCEPTION 'Expected at most 100 non-null chart IDs' USING ERRCODE='22023';
+  END IF;
+  RETURN QUERY WITH visible AS MATERIALIZED (
+    SELECT c.id,c.avg_rating,c.review_count,c.download_count,c.view_count,c.avg_community_rating
+    FROM public.charts c WHERE c.id=ANY(chart_ids) AND c.status::text='published'
+  ), favorites AS (
+    SELECT f.chart_id,count(*) AS total FROM public.player_public_favorites f
+    WHERE f.chart_id=ANY(ARRAY(SELECT v.id FROM visible v)) GROUP BY f.chart_id
+  ) SELECT v.id,v.avg_rating,v.review_count,v.download_count,v.view_count,v.avg_community_rating,
+    coalesce(f.total,0::bigint) FROM visible v LEFT JOIN favorites f ON f.chart_id=v.id ORDER BY v.id;
+END $statistics$;
+
+-- Remove default function ACL only for the NEW helper, not existing RPC grants.
+DO $new_acl$
+DECLARE a record;
+BEGIN
+  FOR a IN SELECT DISTINCT acl.grantee FROM pg_catalog.pg_proc p,
+    LATERAL pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+    WHERE p.oid='public.public_chart_statistics(uuid[])'::regprocedure AND acl.grantee<>p.proowner LOOP
+    EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION public.public_chart_statistics(uuid[]) FROM %s RESTRICT',
+      CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(pg_catalog.pg_get_userbyid(a.grantee)) END);
+  END LOOP;
+END $new_acl$;
+GRANT EXECUTE ON FUNCTION public.public_chart_statistics(uuid[]) TO anon,authenticated;
+
+DO $replace$
+DECLARE before_fn record; after_fn record; definition text; old_part text; new_part text;
+BEGIN
+  SELECT oid,proowner,proacl,prosecdef,proconfig,provolatile,prorettype INTO before_fn
+    FROM pg_catalog.pg_proc WHERE oid='public.public_player_charts(uuid,text,integer,text,text[],numeric,numeric,integer,text,boolean,boolean,text,integer)'::regprocedure;
+  definition:=pg_catalog.pg_get_functiondef(before_fn.oid);
+  old_part:='''newest'',''oldest'',''title_asc'',''title_desc'',''favorite_newest'',''favorite_oldest''';
+  new_part:=old_part||',''published_at'',''avg_rating'',''download_count'',''rating_desc''';
+  IF pg_catalog.strpos(definition,old_part)=0 THEN RAISE EXCEPTION 'Sort whitelist anchor absent'; END IF;
+  definition:=pg_catalog.replace(definition,old_part,new_part);
+  old_part:='c.created_at,f.created_at AS favorite_created_at';
+  new_part:='c.created_at,f.created_at AS favorite_created_at,c.avg_rating,c.download_count,c.review_count,c.view_count,c.avg_community_rating';
+  IF pg_catalog.strpos(definition,old_part)=0 THEN RAISE EXCEPTION 'Projection anchor absent'; END IF;
+  definition:=pg_catalog.replace(definition,old_part,new_part);
+  old_part:='SELECT m.*,pg_catalog.row_number() OVER (ORDER BY';
+  new_part:=old_part||E'\n      CASE sort_by WHEN ''avg_rating'' THEN m.avg_rating WHEN ''download_count'' THEN m.download_count::numeric WHEN ''rating_desc'' THEN m.rating ELSE NULL END DESC NULLS LAST,\n      CASE WHEN sort_by=''published_at'' THEN m.published_at END DESC,';
+  IF pg_catalog.strpos(definition,old_part)=0 THEN RAISE EXCEPTION 'Ordering anchor absent'; END IF;
+  definition:=pg_catalog.replace(definition,old_part,new_part);
+  -- Same homepage order and id tie-breaker, before LIMIT/OFFSET. Preserve all
+  -- original privacy, name masking, search/WE/media checks and old sort aliases.
+  old_part:='(pg_catalog.to_jsonb(r)-''position'') ||';
+  new_part:='(pg_catalog.to_jsonb(r)-''position'') || coalesce(pg_catalog.to_jsonb(stats)-''id'',''{}''::jsonb) ||';
+  IF pg_catalog.strpos(definition,old_part)=0 THEN RAISE EXCEPTION 'JSON anchor absent'; END IF;
+  definition:=pg_catalog.replace(definition,old_part,new_part);
+  old_part:='FROM page_rows r)';
+  new_part:='FROM page_rows r LEFT JOIN public.public_chart_statistics(ARRAY(SELECT pr.id FROM page_rows pr)) stats ON stats.id=r.id)';
+  IF pg_catalog.strpos(definition,old_part)=0 THEN RAISE EXCEPTION 'Page statistics join anchor absent'; END IF;
+  definition:=pg_catalog.replace(definition,old_part,new_part);
+  EXECUTE definition;
+  SELECT oid,proowner,proacl,prosecdef,proconfig,provolatile,prorettype INTO after_fn
+    FROM pg_catalog.pg_proc WHERE oid=before_fn.oid;
+  IF pg_catalog.to_jsonb(before_fn) IS DISTINCT FROM pg_catalog.to_jsonb(after_fn) THEN
+    RAISE EXCEPTION 'Existing RPC OID, ACL or metadata changed'; END IF;
+  IF pg_catalog.md5(pg_catalog.replace(pg_catalog.pg_get_functiondef(after_fn.oid),E'\r\n',E'\n'))<>'ca322427c8a02958dcc36dfb75696221'
+    OR pg_catalog.md5(pg_catalog.replace(pg_catalog.pg_get_functiondef('public.public_chart_statistics(uuid[])'::regprocedure),E'\r\n',E'\n'))<>'2b557a210b8c1aaa1bf4ca3767c5fbd4'
+  THEN RAISE EXCEPTION 'Reviewed post-definition mismatch; rolling back'; END IF;
+END $replace$;
+
+-- Compile and run both entry points under actual API roles on an empty result.
+-- These probes are reads only, never invoke counter/writer RPCs.
+SET LOCAL ROLE anon;
+SELECT * FROM public.public_chart_statistics('{}'::uuid[]);
+SELECT public.public_player_charts('00000000-0000-0000-0000-000000000000','posts',0,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'avg_rating',1);
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT * FROM public.public_chart_statistics('{}'::uuid[]);
+SELECT public.public_player_charts('00000000-0000-0000-0000-000000000000','favorites',0,'',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'download_count',1);
+RESET ROLE;
+COMMIT;
