@@ -1,14 +1,15 @@
-import { publicName } from '../public-profile-utils.js?v=scb-player-59d6cd5804d5';
-import { chartLevel, renderWeAttribute } from '../chart-metadata.js?v=scb-player-59d6cd5804d5';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-player-59d6cd5804d5';
+import { createChartSearch, renderChartCard, bindChartGrid, emptyChartMessage } from '../chart-search.js?v=scb-ui-a1914d606b8d';
+import { publicName } from '../public-profile-utils.js?v=scb-ui-a1914d606b8d';
+import { chartLevel, renderWeAttribute } from '../chart-metadata.js?v=scb-ui-a1914d606b8d';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-ui-a1914d606b8d';
 // ============================================================
 // js/pages/index.js — 首頁邏輯（接入真實後端）
 // ============================================================
-import { initAuth, currentUser } from '../auth.js?v=scb-player-59d6cd5804d5';
-import { searchCharts, getAllTags, getAllMyFavorites, removeMyFavorite } from '../api.js?v=scb-player-59d6cd5804d5';
-import { defaultFavoriteFilters, filterFavorites } from '../favorites-search.js?v=scb-player-59d6cd5804d5';
-import { supabase } from '../supabase.js?v=scb-player-59d6cd5804d5';
-import { renderChartCover, escapeHtml } from '../chart-cover.js?v=scb-player-59d6cd5804d5';
+import { initAuth, currentUser } from '../auth.js?v=scb-ui-a1914d606b8d';
+import { searchCharts, getAllTags, getAllMyFavorites, removeMyFavorite } from '../api.js?v=scb-ui-a1914d606b8d';
+import { defaultFavoriteFilters, filterFavorites } from '../favorites-search.js?v=scb-ui-a1914d606b8d';
+import { supabase } from '../supabase.js?v=scb-ui-a1914d606b8d';
+import { renderChartCover, escapeHtml } from '../chart-cover.js?v=scb-ui-a1914d606b8d';
 
 // ── 狀態 ─────────────────────────────────────────────────────
 let currentPage   = 0;
@@ -48,29 +49,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateListMode();
   initializeFavoriteSearch();
   await initAuth();
-  await Promise.all([loadTags(), loadCharts(true), loadFeatured()]);
-
-  // 搜尋框 debounce
-  const searchInput = document.getElementById('searchInput');
-  if (searchInput) {
-    let debounce;
-    searchInput.addEventListener('input', e => {
-      clearTimeout(debounce);
-      debounce = setTimeout(() => {
-        currentFilter.query = e.target.value;
-        loadCharts(true);
-      }, 400);
-    });
-  }
-
-  // 排序選單
-  const sortSelect = document.getElementById('sortSelect');
-  if (sortSelect) {
-    sortSelect.addEventListener('change', e => {
-      currentFilter.sortBy = e.target.value;
-      loadCharts(true);
-    });
-  }
+  bindChartGrid(document.getElementById('chartGrid'));
+  const search=createChartSearch(document.getElementById('searchSection'),{onChange:filters=>{currentFilter=filters;loadCharts(true);},popularTags:getAllTags});
+  await Promise.all([search.loadTags(), loadCharts(true), loadFeatured()]);
 
   // 載入更多
   const loadMoreBtn = document.getElementById('loadMoreBtn');
@@ -78,23 +59,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadMoreBtn.addEventListener('click', () => loadCharts(false));
   }
 });
-
-// ── 載入標籤 ─────────────────────────────────────────────────
-async function loadTags() {
-  try {
-    const tags = await getAllTags();
-    const container = document.getElementById('topicTags');
-    if (!container) return;
-    container.replaceChildren();
-    // popular_chart_tags already sorts by published-chart usage, most used first.
-    tags.slice(0, 8).forEach(tag => {
-      const button = document.createElement('button'); button.className='topic-tag';
-      button.textContent='# '+tag.name;
-      button.onclick=()=>window.toggleTopicTag(button,tag.id);
-      container.append(button);
-    });
-  } catch(e) { console.error('loadTags:', e); }
-}
 
 // ── 載入譜面 ─────────────────────────────────────────────────
 async function loadCharts(reset = false) {
@@ -207,87 +171,7 @@ async function loadCharts(reset = false) {
 }
 
 // ── 渲染卡片 HTML ─────────────────────────────────────────────
-function renderCard(chart) {
-  const DIFF_CLASS = {
-    BASIC:'diff-basic', ADVANCED:'diff-advanced',
-    MASTER:'diff-master', ULTIMA:'diff-ultima',
-    EXPERT:'diff-expert', WORLDS_END:'diff-we',
-  };
-  const coverUrl = `<div class="card-cover-img">${renderChartCover(chart)}</div>`;
-  chart = { ...chart, title: escapeHtml(chart.title), composer: escapeHtml(chart.composer), charter_name: escapeHtml(publicName(chart)) };
-
-  const stars = '★'.repeat(Math.round(chart.avg_rating || 0)) +
-                '☆'.repeat(5 - Math.round(chart.avg_rating || 0));
-
-  return `
-    <div class="chart-card" onclick="location.href='chart_detail.html?id=${chart.id}'">
-      <div class="card-cover">
-        ${renderChartMediaStatus(chart)}
-        ${coverUrl}
-        <div class="worlds-end-overlay">
-        <span class="card-diff-badge ${DIFF_CLASS[chart.difficulty] || 'diff-master'}">
-          ${chart.difficulty === 'WORLDS_END' ? "WORLD'S END" : chart.difficulty} ${escapeHtml(chartLevel(chart))}
-        </span>
-        ${renderWeAttribute(chart)}
-        </div>
-      </div>
-      <div class="card-body">
-        ${favoritesMode ? `<button type="button" class="btn-load-more" data-remove-favorite="${chart.id}" style="padding:6px 10px;margin-bottom:8px">取消收藏</button>` : ''}
-        <div class="card-title">${chart.title}</div>
-        <div class="card-composer">${chart.composer}</div>
-        <div class="card-designer">Chart by ${chart.user_id ? `<a href="profile.html?id=${encodeURIComponent(chart.user_id)}" onclick="event.stopPropagation()">${chart.charter_name}</a>` : `<span>${chart.charter_name}</span>`}</div>
-        <div class="card-footer">
-          <div class="card-rating">
-            <span class="stars-sm" style="color:#ffd700;">${stars.charAt(0)}</span>
-            <span class="rating-val">${(chart.avg_rating || 0).toFixed(1)}</span>
-            <span style="font-size:11px;color:var(--text-dimmer)">(${chart.review_count})</span>
-          </div>
-          <div class="card-badges"><span class="badge-zip">📦 ZIP</span></div>
-        </div>
-        <div class="card-stats">
-          <span class="stat">👁️ ${(chart.view_count || 0).toLocaleString()}</span>
-          <span class="stat">⬇️ ${(chart.download_count || 0).toLocaleString()}</span>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-// ── 難度篩選 ─────────────────────────────────────────────────
-window.filterDifficulty = function(btn, diff) {
-  const isActive = btn.classList.toggle('active');
-  btn.setAttribute('aria-pressed', String(isActive));
-  currentFilter.difficulties = isActive
-    ? [...new Set([...currentFilter.difficulties, diff])]
-    : currentFilter.difficulties.filter(value => value !== diff);
-  const onlyWe = currentFilter.difficulties.length === 1 && currentFilter.difficulties[0] === 'WORLDS_END';
-  const includeWe = !currentFilter.difficulties.length || currentFilter.difficulties.includes('WORLDS_END');
-  document.getElementById('constantFilters').hidden = onlyWe;
-  document.getElementById('constantLabel').hidden = onlyWe;
-  document.getElementById('weFilters').hidden = !includeWe;
-  // Preserve both groups' values when switching difficulty selections.
-  loadCharts(true);
-};
-
-// ── 定數範圍 ─────────────────────────────────────────────────
-window.updateRange = function(type, val) {
-  const v = val.trim() === '' ? null : Number(val);
-  if (v !== null && (!Number.isFinite(v) || v < 1)) return;
-  const other = currentFilter[type === 'min' ? 'maxRating' : 'minRating'];
-  if (v !== null && other !== null && (type === 'min' ? v > other : v < other)) return;
-  currentFilter[type === 'min' ? 'minRating' : 'maxRating'] = v;
-  loadCharts(true);
-};
-
-// ── Topic Tags ────────────────────────────────────────────────
-window.toggleTopicTag = function(btn, tagId) {
-  currentFilter.tagId = currentFilter.tagId === tagId ? null : tagId;
-  document.querySelectorAll('#topicTags button').forEach(item => item.classList.toggle('active', item === btn && currentFilter.tagId !== null));
-  loadCharts(true);
-};
-
-// 暴露給 window
-window.loadCharts = loadCharts;
+function renderCard(chart) { return renderChartCard(chart,{removable:favoritesMode}); }
 
 function initializeFavoriteSearch() {
   favoriteFilters = defaultFavoriteFilters();
@@ -389,8 +273,3 @@ async function loadFeatured() {
   } catch {track.textContent='譜面載入失敗';}
 }
 
-window.updateWeSearch = function() {
- currentFilter.weStarLevel = Number(document.getElementById('weSearchStar').value) || null;
- currentFilter.weAttribute = document.getElementById('weSearchAttribute').value.trim() || null;
- loadCharts(true);
-};

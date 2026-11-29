@@ -1,10 +1,10 @@
 // ============================================================
 // js/api.js — 所有資料庫操作 API
 // ============================================================
-import { supabase, getStorageUrl } from './supabase.js?v=scb-player-59d6cd5804d5';
-import { currentUser, setCurrentProfile } from './auth.js?v=scb-player-59d6cd5804d5';
-import { normalizeTags } from './chart-tags.js?v=scb-player-59d6cd5804d5';
-import { safeAuthName, validatePublicName } from './public-name.js?v=scb-player-59d6cd5804d5';
+import { supabase, getStorageUrl } from './supabase.js?v=scb-ui-a1914d606b8d';
+import { currentUser, setCurrentProfile } from './auth.js?v=scb-ui-a1914d606b8d';
+import { normalizeTags } from './chart-tags.js?v=scb-ui-a1914d606b8d';
+import { safeAuthName, validatePublicName } from './public-name.js?v=scb-ui-a1914d606b8d';
 
 // ╔══════════════════════════════════════════════════════════╗
 // ║  CHARTS                                                  ║
@@ -443,10 +443,10 @@ export async function recordDownload(chartId) {
 export async function updateProfile(updates) {
   if (!currentUser) throw new Error('請先登入');
   const user = currentUser, owner = user.id;
-  const allowed = ['username','charter_name','avatar_url','bio','yt_channel','twitter_handle','discord_invite'];
+  const allowed = ['username','charter_name','avatar_url','bio','yt_channel','twitter_handle','discord_invite','github_url','website_url','favorites_public'];
   if (!updates || Object.keys(updates).some(field => !allowed.includes(field))) throw new Error('不支援的帳號資料欄位');
   for (const field of ['username','charter_name']) if (field in updates) validatePublicName(updates[field], user);
-  const columns = 'id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite';
+  const columns = 'id,username,charter_name,avatar_url,bio,yt_channel,twitter_handle,discord_invite,github_url,website_url,favorites_public';
   const existing = await supabase.from('profiles').select(columns).eq('id',owner).maybeSingle();
   if (existing.error) throw new Error('無法讀取帳號資料，未儲存任何變更');
   if (currentUser?.id !== owner) throw new Error('登入狀態已改變，請重試');
@@ -462,6 +462,15 @@ export async function updateProfile(updates) {
   if (result.error || !result.data) throw new Error('帳號資料儲存失敗；公開名稱不可使用 Email 或私人識別值，請檢查後重試');
   if (currentUser?.id===owner) setCurrentProfile(result.data);
   return result.data;
+}
+
+export async function getAccountProfile() {
+  if (!currentUser) throw new Error('請先登入');
+  const owner=currentUser.id;
+  const {data,error}=await supabase.from('profiles').select('id,username,charter_name,avatar_url,bio,is_verified,yt_channel,twitter_handle,discord_invite,github_url,website_url,favorites_public').eq('id',owner).maybeSingle();
+  if(error)throw new Error('帳號資料暫時無法載入');
+  if(currentUser?.id!==owner)throw new Error('登入狀態已改變');
+  return data;
 }
 
 export async function getPublicProfile(userId) {

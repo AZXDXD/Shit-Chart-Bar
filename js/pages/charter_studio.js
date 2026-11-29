@@ -1,26 +1,28 @@
-import { publicName, safeAuthName } from '../public-name.js?v=scb-player-59d6cd5804d5';
-import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-player-59d6cd5804d5';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-player-59d6cd5804d5';
-import { createTagEditor } from '../chart-tags.js?v=scb-player-59d6cd5804d5';
-import { searchChartTags, getAllTags } from '../api.js?v=scb-player-59d6cd5804d5';
+import { safeSocialUrl } from '../public-profile-utils.js?v=scb-ui-a1914d606b8d';
+import { publicName, safeAuthName } from '../public-name.js?v=scb-ui-a1914d606b8d';
+import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-ui-a1914d606b8d';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-ui-a1914d606b8d';
+import { createTagEditor } from '../chart-tags.js?v=scb-ui-a1914d606b8d';
+import { searchChartTags, getAllTags } from '../api.js?v=scb-ui-a1914d606b8d';
 // ============================================================
 // js/pages/charter_studio.js — 創作者後台邏輯
 // ============================================================
-import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-player-59d6cd5804d5';
+import { initAuth, currentUser, currentProfile, requireAuth, fetchProfile, getUserDisplayData, getProviderAvatar, updateAllAuthUI } from '../auth.js?v=scb-ui-a1914d606b8d';
 import {
   createChart, updateChart, setChartStatus, deleteChart,
-  getChartsByUser, getMyChartsForManagement, getChart, setChartTags, updateProfile,
-} from '../api.js?v=scb-player-59d6cd5804d5';
+  getChartsByUser, getMyChartsForManagement, getChart, setChartTags, updateProfile, getAccountProfile,
+} from '../api.js?v=scb-ui-a1914d606b8d';
 import {
   uploadChartPackage, uploadCoverArt, uploadChartStrip, uploadAvatar,
-} from '../storage.js?v=scb-player-59d6cd5804d5';
+} from '../storage.js?v=scb-ui-a1914d606b8d';
 
-import { inspectPackage } from '../package-validation.js?v=scb-player-59d6cd5804d5';
-import { renderChartCover } from '../chart-cover.js?v=scb-player-59d6cd5804d5';
-import { createMyChartSearch } from '../my-charts-search.js?v=scb-player-59d6cd5804d5';
+import { inspectPackage } from '../package-validation.js?v=scb-ui-a1914d606b8d';
+import { renderChartCover } from '../chart-cover.js?v=scb-ui-a1914d606b8d';
+import { createMyChartSearch } from '../my-charts-search.js?v=scb-ui-a1914d606b8d';
 
 let editingChartId = null; // 目前正在編輯的草稿 ID
 let studioOwner = null;
+let accountProfile=null,accountRevision=0;
 let myChartSearch;
 function getMyChartSearch() {
   return myChartSearch ||= createMyChartSearch({ getUser: () => currentUser, fetchCharts: getMyChartsForManagement, renderItem: renderChartItem, updateStats: updateDashboardStats });
@@ -48,13 +50,15 @@ async function initializeStudio() {
     document.getElementById('nextBtn1').disabled = true;
     updateDashboardStats([]);
   }
-  const profile = await fetchProfile(id);
+  const profile = await getAccountProfile();
   if (currentUser?.id !== id) return;
+  accountProfile=profile;
   fillProfileForm(profile);
   await Promise.all([loadTagOptions().catch(e => showToast(e.message, 'error')), loadMyCharts()]);
 }
 window.addEventListener('authLogin', initializeStudio);
 window.addEventListener('authLogout', () => {
+  ++accountRevision;accountProfile=null;
   myChartSearch?.reset();
   tagEditor?.set([]);
   editingExisting = false; coverFile = null;
@@ -62,11 +66,12 @@ window.addEventListener('authLogout', () => {
   document.getElementById('myChartList').textContent = '請先登入以管理你的譜面';
   updateDashboardStats([]); fillProfileForm(null);
 });
-window.addEventListener('authProfileLoaded', () => fillProfileForm());
+window.addEventListener('authProfileLoaded', refreshAccountProfile);
+async function refreshAccountProfile(){const token=++accountRevision,owner=currentUser?.id;if(!owner)return;try{const profile=await getAccountProfile();if(token!==accountRevision||currentUser?.id!==owner)return;accountProfile=profile;fillProfileForm(profile);}catch{showToast('帳號資料暫時無法載入','error');}}
 window.resetProfileForm = () => fillProfileForm();
 
 // ── 個人資料表單 ──────────────────────────────────────────────
-function fillProfileForm(profile = currentProfile) {
+function fillProfileForm(profile = accountProfile || currentProfile) {
   const identity = getUserDisplayData(currentUser, profile);
   setVal('profileCharterName', currentUser ? identity.name : '');
   setVal('charterName', currentUser ? identity.name : '');
@@ -74,22 +79,29 @@ function fillProfileForm(profile = currentProfile) {
   setVal('profileYt',          profile?.yt_channel || '');
   setVal('profileTwitter',     profile?.twitter_handle || '');
   setVal('profileDiscord',     profile?.discord_invite || '');
+  setVal('profileGithub',profile?.github_url || '');
+  setVal('profileWebsite',profile?.website_url || '');
+  document.getElementById('profileFavoritesPublic').checked=profile?.favorites_public===true;
 }
 
 window.saveProfile = async function() {
+  const button=document.getElementById('saveProfileBtn'),owner=currentUser?.id;
+  if(!owner||button.disabled)return;
+  button.disabled=true;
   try {
-    if (!getVal('profileCharterName')) throw new Error('請填寫名稱');
-    const updated = await updateProfile({
-      charter_name:    getVal('profileCharterName'),
-      bio:             getVal('profileBio'),
-      yt_channel:      getVal('profileYt'),
-      twitter_handle:  getVal('profileTwitter'),
-      discord_invite:  getVal('profileDiscord'),
-    });
-    showToast('✓ 帳號資料已儲存！');
-    if (currentProfile) Object.assign(currentProfile, updated);
-    updateAllAuthUI();
-  } catch(e) { showToast('儲存失敗：' + e.message, 'error'); }
+    const name=getVal('profileCharterName'),bio=getVal('profileBio');
+    if(!name.trim())throw new Error('請填寫名稱');
+    if([...bio].length>500&&bio!==accountProfile?.bio)throw new Error('個人簡介最多 500 字');
+    for(const field of ['profileGithub','profileWebsite']){const value=getVal(field).trim();if(value&&!safeSocialUrl(value))throw new Error('GitHub 與個人網站只接受有效的 HTTP／HTTPS 連結');}
+    for(const [field,key] of [['profileYt','yt_channel'],['profileTwitter','twitter_handle'],['profileDiscord','discord_invite']]){const value=getVal(field).trim();if(value&&value!==(accountProfile?.[key]||'')&&!safeSocialUrl(value))throw new Error('修改社群連結時請填入完整的 HTTP／HTTPS 網址');}
+    const updates={charter_name:name,bio,yt_channel:getVal('profileYt'),twitter_handle:getVal('profileTwitter'),discord_invite:getVal('profileDiscord'),github_url:getVal('profileGithub').trim()||null,website_url:getVal('profileWebsite').trim()||null,favorites_public:document.getElementById('profileFavoritesPublic').checked};
+    const updated=await updateProfile(updates);
+    if(currentUser?.id!==owner)return;
+    accountProfile={...accountProfile,...updated};
+    if(currentProfile)Object.assign(currentProfile,updated);
+    fillProfileForm(accountProfile);updateAllAuthUI();showToast('✓ 帳號資料已儲存！');
+  }catch(e){showToast('儲存失敗：'+e.message,'error');}
+  finally{button.disabled=false;}
 };
 
 // 頭像上傳

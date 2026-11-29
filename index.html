@@ -5,51 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>大份吧 — Chunithm 自製譜面社群</title>
   <style>
-    /* ===== RESET & BASE ===== */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --bg: #0d0d14;
-      --bg2: #13131f;
-      --bg3: #1a1a2e;
-      --card-bg: #16162a;
-      --border: #2a2a44;
-      --border-bright: #3a3a60;
-      --orange: #ff6f00;
-      --orange-light: #ffa040;
-      --orange-glow: rgba(255,111,0,0.35);
-      --neon-purple: #b04dff;
-      --neon-blue: #3de4ff;
-      --neon-pink: #ff3daa;
-      --expert: #c0392b;
-      --master: #7d3c98;
-      --ultima: #1a1a1a;
-      --worlds-end: #e8d5f5;
-      --text: #eaeaf0;
-      --text-dim: #8888aa;
-      --text-dimmer: #55556a;
-      --radius: 12px;
-      --shadow-glow: 0 0 20px rgba(255,111,0,0.2), 0 4px 24px rgba(0,0,0,0.6);
-    }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'Segoe UI', 'Noto Sans TC', sans-serif;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: var(--bg); }
-    ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
-
-    .neon-orange { color: var(--orange-light); text-shadow: 0 0 12px var(--orange-glow); }
-    .neon-purple { color: var(--neon-purple); }
-    .neon-blue   { color: var(--neon-blue); }
-
     /* ===== HEADER ===== */
     header {
       position: sticky; top: 0; z-index: 100;
@@ -130,75 +85,6 @@
     .arrow-prev { left: 20px; }
     .arrow-next { right: 20px; }
 
-    /* ===== SEARCH BAR ===== */
-    .search-section { padding: 24px 32px 0; }
-    .search-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
-    .search-row { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-    .search-input-wrap { flex: 1; min-width: 200px; position: relative; }
-    .search-input-wrap svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-dimmer); }
-    .search-input { width: 100%; background: var(--bg3); border: 1px solid var(--border-bright); color: var(--text); padding: 11px 14px 11px 42px; border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.2s; }
-    .search-input::placeholder { color: var(--text-dimmer); }
-    .search-input:focus { border-color: var(--orange); }
-    .sort-select { background: var(--bg3); border: 1px solid var(--border-bright); color: var(--text); padding: 11px 14px; border-radius: 8px; font-size: 14px; outline: none; cursor: pointer; }
-    .sort-select:focus { border-color: var(--orange); }
-    .filter-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .filter-label { font-size: 12px; font-weight: 600; color: var(--text-dimmer); white-space: nowrap; }
-    [hidden] { display: none !important; }
-    .range-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .range-wrap input[type=range] { -webkit-appearance: none; width: 100px; height: 4px; background: var(--border-bright); border-radius: 2px; outline: none; cursor: pointer; }
-    .range-wrap input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 8px var(--orange-glow); cursor: pointer; }
-    .range-value { font-size: 13px; color: var(--orange-light); font-weight: 700; min-width: 30px; }
-    .diff-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-    .diff-tag { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid transparent; transition: all 0.2s; letter-spacing: 0.5px; }
-    .diff-tag.expert { background: rgba(192,57,43,0.15); color: #ff9999; border-color: rgba(192,57,43,0.4); }
-    .diff-tag.expert.active { background: rgba(192,57,43,0.4); border-color: #c0392b; }
-    .diff-tag.master { background: rgba(125,60,152,0.15); color: #d59fff; border-color: rgba(125,60,152,0.4); }
-    .diff-tag.master.active { background: rgba(125,60,152,0.4); border-color: #7d3c98; }
-    .diff-tag.ultima { background: rgba(80,80,80,0.15); color: #aaa; border-color: rgba(80,80,80,0.4); }
-    .diff-tag.ultima.active { background: rgba(80,80,80,0.4); border-color: #666; }
-    .topic-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-    .topic-tag { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-dim); transition: all 0.2s; }
-    .topic-tag:hover { border-color: var(--orange); color: var(--orange-light); }
-    .topic-tag.active { background: rgba(255,111,0,0.12); border-color: var(--orange); color: var(--orange-light); }
-    .toggle-wrap { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
-    .toggle { position: relative; width: 34px; height: 18px; }
-    .toggle input { opacity: 0; width: 0; height: 0; }
-    .toggle-slider { position: absolute; inset: 0; background: var(--border-bright); border-radius: 18px; transition: background 0.3s; }
-    .toggle-slider::before { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: transform 0.3s; }
-    .toggle input:checked + .toggle-slider { background: var(--orange); }
-    .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
-    .toggle-label { font-size: 12px; color: var(--text-dim); }
-
-    /* ===== CHART GRID ===== */
-    .grid-section { padding: 20px 32px 40px; }
-    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-    .section-title { font-size: 16px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
-    .section-title::before { content: ''; display: block; width: 4px; height: 18px; background: linear-gradient(to bottom, var(--orange), var(--neon-purple)); border-radius: 2px; }
-    .result-count { font-size: 13px; color: var(--text-dimmer); }
-    .chart-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-    .chart-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: all 0.25s; position: relative; display: flex; flex-direction: column; }
-    .chart-card:hover { border-color: var(--orange); transform: translateY(-4px); box-shadow: 0 8px 32px rgba(255,111,0,0.15), 0 0 0 1px rgba(255,111,0,0.1); }
-    .chart-card:hover .card-cover-img { transform: scale(1.06); }
-    .card-cover { position: relative; overflow: hidden; aspect-ratio: 16/9; background: var(--bg3); }
-    .card-cover-img { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; background: linear-gradient(135deg, #1a1a2e, #2a1a3e); transition: transform 0.4s ease; }
-    .card-diff-badge { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: 1px; }
-    .card-body { padding: 12px 14px 14px; flex: 1; display: flex; flex-direction: column; }
-    .card-title { font-size: 14px; font-weight: 800; line-height: 1.3; margin-bottom: 4px; color: var(--text); }
-    .card-composer { font-size: 12px; color: var(--text-dimmer); margin-bottom: 4px; }
-    .card-designer { font-size: 11px; color: var(--text-dimmer); margin-bottom: 10px; }
-    .card-designer span { color: var(--orange-light); }
-    .card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
-    .card-rating { display: flex; align-items: center; gap: 4px; }
-    .stars-sm { color: #ffd700; font-size: 11px; }
-    .rating-val { font-size: 12px; font-weight: 700; color: var(--text); }
-    .card-badges { display: flex; gap: 4px; flex-wrap: wrap; }
-    .badge-zip { background: rgba(255,111,0,0.12); border: 1px solid rgba(255,111,0,0.25); color: var(--orange-light); padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
-    .card-stats { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
-    .stat { font-size: 11px; color: var(--text-dimmer); display: flex; align-items: center; gap: 3px; }
-    .load-more-wrap { display: flex; justify-content: center; padding: 16px 0 8px; }
-    .btn-load-more { background: var(--bg2); border: 1px solid var(--border-bright); color: var(--text-dim); padding: 12px 32px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
-    .btn-load-more:hover { border-color: var(--orange); color: var(--orange-light); }
-
     /* ===== FOOTER ===== */
     footer { border-top: 1px solid var(--border); padding: 28px 32px; background: var(--bg2); }
     .footer-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
@@ -238,15 +124,15 @@
 #favoriteSearchSection[hidden] { display:none; }
 @media(max-width:480px) { #favoriteSearchSection .search-card { padding:16px; } #favoriteSearchSection .search-input-wrap { min-width:0;flex-basis:100%; } #favoriteSearchSection .diff-tags { flex-wrap:wrap; } }
 </style>
-<script defer src="js/login-controls.js?v=scb-player-59d6cd5804d5"></script>
-<script type="module" src="js/auth.js?v=scb-player-59d6cd5804d5"></script>
-<script type="module" src="js/pages/index.js?v=scb-player-59d6cd5804d5"></script>
+<script defer src="js/login-controls.js?v=scb-ui-a1914d606b8d"></script>
+<script type="module" src="js/auth.js?v=scb-ui-a1914d606b8d"></script>
+<script type="module" src="js/pages/index.js?v=scb-ui-a1914d606b8d"></script>
 <link rel="stylesheet" href="css/brand-logo.css" />
 <link rel="stylesheet" href="css/site-header.css">
 <link rel="stylesheet" href="css/difficulty.css">
 <link rel="stylesheet" href="css/chart-media-status.css">
-<script defer src="js/site-header.js?v=scb-player-59d6cd5804d5"></script>
-</head>
+<script defer src="js/site-header.js?v=scb-ui-a1914d606b8d"></script>
+<link rel="stylesheet" href="css/chart-search.css"></head>
 <body>
 
 <!-- ===== HEADER ===== -->
@@ -276,48 +162,7 @@
 </div>
 
 <div class="carousel-wrap"><button class="carousel-arrow arrow-prev" onclick="prevSlide()">‹</button><button class="carousel-arrow arrow-next" onclick="nextSlide()">›</button><div class="carousel-track" id="carouselTrack"></div><div class="carousel-dots" id="carouselDots"></div></div>
-<div class="search-section" id="searchSection">
-  <div class="search-card">
-    <div class="search-row">
-      <div class="search-input-wrap">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-        <input id="searchInput" class="search-input" type="text" placeholder="搜尋曲名、作曲家、譜面師…" />
-      </div>
-      <select id="sortSelect" class="sort-select">
-        <option value="published_at">最新發布</option>
-        <option value="avg_rating">評分最高</option>
-        <option value="download_count">最多下載</option>
-        <option value="rating_desc">定數由高至低</option>
-      </select>
-    </div>
-    <div class="filter-row">
-      <span class="filter-label" id="constantLabel">定數</span>
-      <div class="range-wrap" id="constantFilters">
-        <label>最低定數 <input id="minVal" type="number" min="1" step="0.1" value="1.0" style="width:90px" onchange="updateRange('min',this.value)"></label><label>最高定數 <input id="maxVal" type="number" min="1" step="0.1" placeholder="無上限" style="width:90px" onchange="updateRange('max',this.value)"></label>
-      </div>
-      <span style="width:1px;height:20px;background:var(--border);flex-shrink:0;"></span>
-      <div id="weFilters"><label>Star Level <select id="weSearchStar" onchange="updateWeSearch()"><option value="">全部</option><option value="1">★</option><option value="2">★★</option><option value="3">★★★</option><option value="4">★★★★</option><option value="5">★★★★★</option></select></label><label>WE Attribute <input id="weSearchAttribute" placeholder="文字搜尋" onchange="updateWeSearch()"></label></div><div class="diff-tags">
-        <button class="diff-tag basic" aria-pressed="false" onclick="filterDifficulty(this,'BASIC')">BASIC</button>
-        <button class="diff-tag advanced" aria-pressed="false" onclick="filterDifficulty(this,'ADVANCED')">ADVANCED</button>
-        <button class="diff-tag expert" aria-pressed="false" onclick="filterDifficulty(this,'EXPERT')">EXPERT</button>
-        <button class="diff-tag master" aria-pressed="false" onclick="filterDifficulty(this,'MASTER')">MASTER</button>
-        <button class="diff-tag ultima" aria-pressed="false" onclick="filterDifficulty(this,'ULTIMA')">ULTIMA</button>
-        <button class="diff-tag we" aria-pressed="false" onclick="filterDifficulty(this,'WORLDS_END')">WORLD'S END</button>
-      </div>
-      <span style="width:1px;height:20px;background:var(--border);flex-shrink:0;"></span>
-      <label class="toggle-wrap">
-        <div class="toggle">
-          <input type="checkbox" />
-          <div class="toggle-slider"></div>
-        </div>
-        <span class="toggle-label">僅含展譜圖</span>
-      </label>
-    </div>
-    <div style="margin-top:12px;">
-      <div class="topic-tags" id="topicTags"></div>
-    </div>
-  </div>
-</div>
+<section class="search-section" id="searchSection" aria-label="搜尋所有已發布譜面"></section>
 
 <section class="search-section" id="favoriteSearchSection" hidden aria-label="搜尋已收藏的譜面">
   <form class="search-card" id="favoriteSearchForm" onsubmit="event.preventDefault()">
@@ -383,6 +228,6 @@ function updateRange(type, val) {
 
 
 </script>
-<script src="js/account-navigation.js?v=scb-player-59d6cd5804d5"></script>
+<script src="js/account-navigation.js?v=scb-ui-a1914d606b8d"></script>
 </body>
 </html>

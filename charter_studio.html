@@ -249,13 +249,13 @@
 #myChartFilterError { color:#ff9999;font-size:13px;margin-top:8px; }
 @media(max-width:480px) { .my-chart-search { padding:14px; } .my-chart-search .my-chart-query { flex-basis:100%; } }
 </style>
-<script defer src="js/login-controls.js?v=scb-player-59d6cd5804d5"></script>
-<script type="module" src="js/auth.js?v=scb-player-59d6cd5804d5"></script>
+<script defer src="js/login-controls.js?v=scb-ui-a1914d606b8d"></script>
+<script type="module" src="js/auth.js?v=scb-ui-a1914d606b8d"></script>
 <link rel="stylesheet" href="css/brand-logo.css" />
 <link rel="stylesheet" href="css/site-header.css">
 <link rel="stylesheet" href="css/difficulty.css">
 <link rel="stylesheet" href="css/chart-media-status.css">
-<script defer src="js/site-header.js?v=scb-player-59d6cd5804d5"></script>
+<script defer src="js/site-header.js?v=scb-ui-a1914d606b8d"></script>
 </head>
 <body>
 
@@ -591,7 +591,7 @@
           </div>
           <div class="field-group">
             <div class="field-label">個人簡介</div>
-            <textarea id="profileBio" class="field-input" rows="2" style="resize:vertical;"></textarea>
+            <textarea id="profileBio" maxlength="500" class="field-input" rows="2" style="resize:vertical;"></textarea>
           </div>
         </div>
       </div>
@@ -605,9 +605,8 @@
           <div class="field-prefix">
             <span class="prefix-icon">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="#ef4444"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-              youtube.com/
             </span>
-            <input type="text" placeholder="@your-channel" id="profileYt" value="">
+            <input type="text" placeholder="https://www.youtube.com/@your-channel" id="profileYt" value="">
           </div>
         </div>
         <div class="field-group">
@@ -615,9 +614,8 @@
           <div class="field-prefix">
             <span class="prefix-icon">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--text)"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-              x.com/
             </span>
-            <input type="text" placeholder="your_username" id="profileTwitter" value="">
+            <input type="text" placeholder="https://x.com/your-name" id="profileTwitter" value="">
           </div>
         </div>
         <div class="field-group">
@@ -625,17 +623,21 @@
           <div class="field-prefix">
             <span class="prefix-icon">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="#5865F2"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>
-              discord.gg/
             </span>
-            <input type="text" id="profileDiscord" placeholder="your-invite-code" value="">
+            <input type="text" id="profileDiscord" placeholder="https://discord.gg/your-invite" value="">
           </div>
         </div>
       </div>
     </div>
 
+    <div class="profile-card"><div class="profile-fields">
+      <div class="field-group"><label class="field-label" for="profileGithub">GitHub 連結</label><input class="field-input" type="url" id="profileGithub" maxlength="2048" placeholder="https://github.com/your-name"></div>
+      <div class="field-group"><label class="field-label" for="profileWebsite">個人網站</label><input class="field-input" type="url" id="profileWebsite" maxlength="2048" placeholder="https://"></div>
+      <div class="field-group"><label for="profileFavoritesPublic"><input type="checkbox" id="profileFavoritesPublic"> 公開我的收藏列表</label><p style="font-size:12px;color:var(--text-dimmer);margin-top:8px">關閉後，其他玩家與匿名訪客無法查看你的收藏列表；草稿與下架譜面不會公開。</p></div>
+    </div></div>
     <div style="display:flex;justify-content:flex-end;gap:10px;">
       <button class="btn-prev" onclick="resetProfileForm()">取消</button>
-      <button class="btn-next" onclick="saveProfile()">儲存變更</button>
+      <button class="btn-next" id="saveProfileBtn" onclick="saveProfile()">儲存變更</button>
     </div>
 
   </div><!-- /page-profile -->
@@ -656,7 +658,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script type="module" src="js/pages/charter_studio.js?v=scb-player-59d6cd5804d5"></script>
+<script type="module" src="js/pages/charter_studio.js?v=scb-ui-a1914d606b8d"></script>
 <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeLoginModal()">
   <div class="modal">
     <h2>👾 加入大份吧</h2>
@@ -666,7 +668,7 @@
     <button class="btn-modal-sec" onclick="closeLoginModal()">取消</button>
   </div>
 </div>
-<script src="js/account-navigation.js?v=scb-player-59d6cd5804d5"></script>
+<script src="js/account-navigation.js?v=scb-ui-a1914d606b8d"></script>
 </body>
 </html>
 

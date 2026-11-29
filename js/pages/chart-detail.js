@@ -1,11 +1,11 @@
-import { publicName } from '../public-profile-utils.js?v=scb-player-59d6cd5804d5';
-import { chartLevel, isWorldsEnd } from '../chart-metadata.js?v=scb-player-59d6cd5804d5';
-import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-player-59d6cd5804d5';
-import { supabase } from '../supabase.js?v=scb-player-59d6cd5804d5';
-import { initAuth, currentUser, openLoginModal } from '../auth.js?v=scb-player-59d6cd5804d5';
-import { getStripViewer } from '../chart-strip-viewer.js?v=scb-player-59d6cd5804d5';
+import { publicName } from '../public-profile-utils.js?v=scb-ui-a1914d606b8d';
+import { chartLevel, isWorldsEnd } from '../chart-metadata.js?v=scb-ui-a1914d606b8d';
+import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-ui-a1914d606b8d';
+import { supabase } from '../supabase.js?v=scb-ui-a1914d606b8d';
+import { initAuth, currentUser, openLoginModal } from '../auth.js?v=scb-ui-a1914d606b8d';
+import { getStripViewer } from '../chart-strip-viewer.js?v=scb-ui-a1914d606b8d';
 import { getChart, getReviews, isFavorited, toggleFavorite, upsertReview,
-  submitCommunityRating, toggleReviewReaction, getReviewReactions, searchCharts } from '../api.js?v=scb-player-59d6cd5804d5';
+  submitCommunityRating, toggleReviewReaction, getReviewReactions, searchCharts } from '../api.js?v=scb-ui-a1914d606b8d';
 
 const id = new URLSearchParams(location.search).get('id');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -221,7 +221,7 @@ el('reviewCompose').onsubmit=event=>{event.preventDefault();if(loginRequired())r
 el('moreReviews').onclick=()=>action(el('moreReviews'),()=>loadReviews(false));
 for(const [button,value] of [['copyTitle',()=>chart?.title],['shareBtn',()=>location.href]]) el(button).onclick=()=>action(el(button),async()=>{await navigator.clipboard.writeText(value());message('已複製');});
 // The separate chart-download.js handler retains the authoritative private-package flow.
-await import('./chart-download.js?v=scb-player-59d6cd5804d5');
+await import('./chart-download.js?v=scb-ui-a1914d606b8d');
 async function authChanged() {
   const revision=++authRevision;
   if(!chart)return;

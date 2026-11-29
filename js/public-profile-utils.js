@@ -1,6 +1,6 @@
-import { filterFavorites, defaultFavoriteFilters } from './favorites-search.js?v=scb-player-59d6cd5804d5';
-import { publicName } from './public-name.js?v=scb-player-59d6cd5804d5';
-export { publicName } from './public-name.js?v=scb-player-59d6cd5804d5';
+import { filterFavorites, defaultFavoriteFilters } from './favorites-search.js?v=scb-ui-a1914d606b8d';
+import { publicName } from './public-name.js?v=scb-ui-a1914d606b8d';
+export { publicName } from './public-name.js?v=scb-ui-a1914d606b8d';
 export const profileFilters = defaultFavoriteFilters;
 export function safeSocialUrl(value) {
   try { const url = new URL(value); return ['http:','https:'].includes(url.protocol) && !url.username && !url.password && value.length <= 2048 ? url.href : ''; } catch { return ''; }

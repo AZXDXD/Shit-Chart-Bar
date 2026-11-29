@@ -1,5 +1,5 @@
-import { defaultFavoriteFilters, filterFavorites } from './favorites-search.js?v=scb-player-59d6cd5804d5';
-import { publicName } from './public-name.js?v=scb-player-59d6cd5804d5';
+import { defaultFavoriteFilters, filterFavorites } from './favorites-search.js?v=scb-ui-a1914d606b8d';
+import { publicName } from './public-name.js?v=scb-ui-a1914d606b8d';
 
 export const defaultMyChartFilters = () => ({ ...defaultFavoriteFilters(), status: '' });
 
