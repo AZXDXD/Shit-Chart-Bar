@@ -62,7 +62,7 @@ async function boot(){
   const events=await calculate(text);
   show('正在建立手部動畫…');
   const audio=await archive.audio(text).catch(()=>null);
-  const {startSimulation}=await import('../handdb-player.js?v=1171');
+  const {startSimulation}=await import('../handdb-player.js?v=1172');
   document.getElementById('playerRoot').hidden=false;
   const calibrated=validCalibration(chart)&&videoIdFor(chart.youtube_url)===video&&file.crc===chart.handdb_ugc_crc;
   const confirm=preview?ms=>window.parent.postMessage({type:'handdb-confirm',nonce,id,video,ms,crc:file.crc},location.origin):null;

@@ -6,8 +6,8 @@ const $=s=>document.querySelector(s),canvas=$('#hands canvas'),g=canvas.getConte
 let room=true,roomReady=false;
 const backdrop=new Image();
 backdrop.onload=()=>{roomReady=true;draw();placeVideo()};
-backdrop.onerror=()=>{room=false;placeVideo();msg('房間載入失敗，已切換至一般視角');draw()};
-backdrop.src=new URL('../assets/handdb-desk.svg',import.meta.url).href;
+backdrop.onerror=()=>{if(backdrop.src.endsWith('handdb-room.png')){backdrop.src=new URL('../assets/handdb-desk.svg',import.meta.url).href;return}room=false;placeVideo();msg('房間載入失敗，已切換至一般視角');draw()};
+backdrop.src=new URL('../assets/handdb-room.png',import.meta.url).href;
 // V11.1 Player camera, 30 mm lens, 36 mm sensor. Relative to slider centre.
 const norm112=Math.hypot(.78,.42),co=.78/norm112,si=.42/norm112;
 function project(x,y,z){
