@@ -507,6 +507,12 @@
         </div>
       </div>
 
+      <section class="form-card" aria-label="HandDB 手法設定">
+        <div class="form-card-title">參考模擬手法</div>
+        <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="enableSim" style="width:18px;height:18px" disabled>允許觀眾使用 HandDB</label>
+        <p id="simStatus" role="status" style="margin:12px 0;line-height:1.7;font-size:14px"></p>
+        <button type="button" class="btn-next" id="calibrateSim" disabled>預覽並校正同步</button>
+      </section>
       <div class="step-nav">
         <button class="btn-prev" onclick="goStep(2)">← 返回資訊</button>
         <div style="display:flex;align-items:center;gap:12px;">
@@ -658,7 +664,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script type="module" src="js/pages/charter_studio.js?v=scb-ui-cf006dfd6295"></script>
+<script type="module" src="js/pages/charter_studio.js?v=117"></script>
 <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeLoginModal()">
   <div class="modal">
     <h2>👾 加入大份吧</h2>
@@ -669,6 +675,10 @@
   </div>
 </div>
 <script src="js/account-navigation.js?v=scb-ui-cf006dfd6295"></script>
+<dialog id="simDialog" style="background:#0b1523;color:#fff;border:1px solid #324560;border-radius:16px;margin:auto;width:96vw;height:94vh;padding:0">
+ <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 18px;gap:10px">校正示範影片與手法 <button type="button" class="btn-prev" id="closeSim">取消並返回</button></div>
+ <iframe id="simPreview" title="HandDB 譜師校正" allow="autoplay; fullscreen" style="border:0;width:100%;height:calc(100% - 70px)"></iframe>
+</dialog>
 </body>
 </html>
 

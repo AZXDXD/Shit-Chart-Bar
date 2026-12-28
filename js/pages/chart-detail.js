@@ -1,3 +1,4 @@
+import { bindSimulation, videoIdFor } from '../handdb-gate.js?v=117';
 import { publicName } from '../public-profile-utils.js?v=scb-ui-cf006dfd6295';
 import { chartLevel, isWorldsEnd } from '../chart-metadata.js?v=scb-ui-cf006dfd6295';
 import { renderChartMediaStatus } from '../chart-media-status.js?v=scb-ui-cf006dfd6295';
@@ -89,15 +90,11 @@ function renderChart() {
     el('stripDownload').href=chart.strip_url;
   }
   el('video').textContent='未提供有效的 YouTube 示範影片';
-  try {
-    const url=new URL(chart.youtube_url);
-    let videoId;
-    if (url.hostname==='youtu.be') videoId=url.pathname.slice(1);
-    if (['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname)) videoId=url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)$/)?.[1];
-    if (/^[\w-]{11}$/.test(videoId || '')) {
-      const iframe=document.createElement('iframe'); iframe.src=`https://www.youtube-nocookie.com/embed/${videoId}`; iframe.title=`${chart.title} 示範影片`; iframe.style.cssText='width:100%;height:100%;border:0;'; iframe.allowFullscreen=true; el('video').replaceChildren(iframe);
-    }
-  } catch { /* Missing video is a normal empty state. */ }
+  bindSimulation(el('handdbBtn'),chart,currentUser);
+  const videoId=videoIdFor(chart.youtube_url);
+  if(videoId){
+    const iframe=document.createElement('iframe'); iframe.src=`https://www.youtube-nocookie.com/embed/${videoId}`; iframe.title=`${chart.title} 示範影片`; iframe.style.cssText='width:100%;height:100%;border:0;'; iframe.allowFullscreen=true; el('video').replaceChildren(iframe);
+  }
 }
 async function refreshPersonal() {
   const version = ++personalRevision, userId=currentUser?.id;

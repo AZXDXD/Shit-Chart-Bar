@@ -125,6 +125,9 @@
       cursor: pointer; transition: all .2s;
     }
     .btn-share:hover { color: var(--text); border-color: var(--blue); }
+    #handdbBtn { color:var(--blue); border-color:currentColor; font-weight:700; }
+    #handdbBtn:disabled { color:var(--text3); border-color:var(--border); cursor:not-allowed; opacity:.75; }
+    #handdbBtn:enabled:hover { color:var(--text); background:var(--bg3); }
     .btn-share.copied { color: #4ade80; border-color: #4ade80; }
 
     /* ── TABS ── */
@@ -315,7 +318,7 @@
 </style>
 <script defer src="js/login-controls.js?v=scb-ui-cf006dfd6295"></script>
 <script type="module" src="js/auth.js?v=scb-ui-cf006dfd6295"></script>
-<script type="module" src="js/pages/chart-detail.js?v=scb-ui-cf006dfd6295"></script>
+<script type="module" src="js/pages/chart-detail.js?v=scb-handdb-117"></script>
 <script type="module" src="js/pages/chart-download.js?v=scb-ui-cf006dfd6295"></script>
 <link rel="stylesheet" href="css/brand-logo.css" />
 <link rel="stylesheet" href="css/site-header.css">
@@ -343,7 +346,7 @@
 <div class="hero-creators" id="creators"></div><div class="hero-badges" id="metadata"></div><div class="hero-stats" id="chartStats"></div>
 </div></div></section>
 <div class="action-bar"><button class="btn-dl" id="packageDownloadBtn" disabled>📦 下載完整遊玩包</button><span id="packageSize"></span>
-<button class="btn-fav" id="favBtn" disabled><span id="favText">收藏譜面</span></button><button class="btn-share" id="shareBtn">🔗 分享此頁</button></div>
+<button class="btn-fav" id="favBtn" disabled><span id="favText">收藏譜面</span></button><button class="btn-share" id="shareBtn">🔗 分享此頁</button><button type="button" class="btn-share" id="handdbBtn" disabled>參考模擬手法</button></div>
 <p id="actionMessage" role="status" style="padding:12px 40px;"></p>
 <div class="tabs-wrap"><div class="section-hd">譜面描述</div><p id="description" style="white-space:pre-wrap;overflow-wrap:anywhere;"></p>
 <div class="tab-list"><button class="tab-btn active" onclick="switchTab('viewer',this)">🖼️ 展譜圖</button><button class="tab-btn" onclick="switchTab('youtube',this)">▶️ 示範影片</button></div>

@@ -1,3 +1,5 @@
+import {videoIdFor} from '../handdb-gate.js?v=117';
+import {setupHandDB} from '../handdb-studio.js?v=117';
 import { safeSocialUrl } from '../public-profile-utils.js?v=scb-ui-cf006dfd6295';
 import { publicName, safeAuthName } from '../public-name.js?v=scb-ui-cf006dfd6295';
 import { chartLevel, difficultyMetadata, renderWeAttribute } from '../chart-metadata.js?v=scb-ui-cf006dfd6295';
@@ -22,6 +24,7 @@ import { createMyChartSearch } from '../my-charts-search.js?v=scb-ui-cf006dfd629
 
 let editingChartId = null; // 目前正在編輯的草稿 ID
 let studioOwner = null;
+const handdb=setupHandDB(()=>editingChartId,showToast);
 let accountProfile=null,accountRevision=0;
 let myChartSearch;
 function getMyChartSearch() {
@@ -236,6 +239,7 @@ async function createDraft() {
     package_size_mb: uploadedPackageFile ? parseFloat((uploadedPackageFile.size / 1024 / 1024).toFixed(2)) : null,
   });
   editingChartId = chart.id;
+  handdb.reset();
 
   // 上傳壓縮包
   try {
@@ -286,7 +290,7 @@ window.clearImg = function() {
 };
 
 window.previewYt = function(url) {
-  const match = url.match(/(?:v=|youtu\.be\/)([^&\s]+)/);
+  const match = videoIdFor(url);
   const preview = document.getElementById('ytPreview');
   if (preview) preview.classList.toggle('show', !!match);
 };
@@ -300,12 +304,15 @@ window.publishChart = async function() {
   }
 
   try {
+    const handSettings=handdb.values();
     await updateChart(editingChartId, {
+      ...handSettings,
       title: getVal('songTitle'), composer: getVal('songComposer'),
       charter_name: getVal('charterName'), description: getVal('songDesc'),
       ...readDifficultyMetadata(),
       music_category: getVal('musicCategory'), bpm: parseInt(getVal('songBpm')) || null,
     });
+    handdb.saved(handSettings.handdb_enabled);
     // 上傳展譜圖
     if (coverFile) {
       const coverPath = await uploadCoverArt(editingChartId, coverFile);
@@ -318,9 +325,7 @@ window.publishChart = async function() {
       await updateChart(editingChartId, { strip_path: stripPath });
     }
 
-    // YouTube URL
-    const ytUrl = getVal('ytUrl');
-    if (ytUrl) await updateChart(editingChartId, { youtube_url: ytUrl });
+
 
     // 設定標籤
     const tagIds = getSelectedTagNames();
@@ -345,10 +350,11 @@ window.saveDraft = async function() {
     try { await createDraft(); } catch(e) { showToast(e.message, 'error'); return; }
   }
   if (!getVal('songTitle') || !getVal('songComposer')) throw new Error('請填寫曲名與作曲家');
-  const updates = { title: getVal('songTitle'), composer: getVal('songComposer'), charter_name: getVal('charterName'), description: getVal('songDesc') || null, ...readDifficultyMetadata(), bpm: parseInt(getVal('songBpm')) || null, music_category: getVal('musicCategory'), youtube_url: getVal('ytUrl') || null };
+  const updates = { title: getVal('songTitle'), composer: getVal('songComposer'), charter_name: getVal('charterName'), description: getVal('songDesc') || null, ...readDifficultyMetadata(), bpm: parseInt(getVal('songBpm')) || null, music_category: getVal('musicCategory'), ...handdb.values() };
   if (coverFile) updates.cover_path = await uploadCoverArt(editingChartId, coverFile);
   if (stripFile) updates.strip_path = await uploadChartStrip(editingChartId, stripFile);
   await updateChart(editingChartId, updates);
+  handdb.saved(updates.handdb_enabled);
   await setChartTags(editingChartId, getSelectedTagNames());
   coverFile = null; stripFile = null;
   showToast('✓ 譜面資料已儲存，發布狀態維持不變！'); await loadMyCharts();
@@ -445,6 +451,7 @@ window.resumeEdit = async function(id) {
   editingChartId = id;
   for (const [field,key] of [['songTitle','title'],['songComposer','composer'],['charterName','charter_name'],['songDesc','description'],['songBpm','bpm'],['musicCategory','music_category']]) setVal(field, chart[key] || '');
   setVal('ytUrl', chart.youtube_url || '');
+  handdb.reset(chart);
   document.getElementById('coverEditInput').value = '';
   setVal('ratingInput', chart.rating ?? ''); window.updateRating(chart.rating ?? '');
   setVal('weStarLevel', chart.we_star_level ?? ''); setVal('weAttribute', chart.we_attribute ?? '');
@@ -495,6 +502,7 @@ window.addEventListener('accountNewSubmission', () => {
     document.querySelector('[onclick="saveDraft()"]').textContent = '草稿儲存';
     document.querySelector('[onclick="publishChart()"]').hidden = false;
     for (const field of ['songTitle', 'songComposer', 'songDesc', 'songBpm', 'ytUrl']) setVal(field, '');
+    handdb.reset();
     setVal('charterName', getUserDisplayData().name);
     setVal('musicCategory', 'Original');
     setVal('ratingInput', '15.0'); window.updateRating('15.0');
